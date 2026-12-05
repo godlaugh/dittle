@@ -145,11 +145,12 @@ test("Battle mode forbids jumps and resolves 1v1, 2v1 flanking, 1v2 trap, breakt
   assert.ok(resWin.board[3][3] && resWin.board[3][3].owner === "W");
   assert.equal(resWin.board[3][4], null); // Enemy eliminated!
 
-  // 1v1 tie
+  // 1v1 tie -> Standoff (both dice stay adjacent on the board)
   st1v1.board[3][4] = { owner: "B", die: { top: 5, north: 2, east: 1 } };
   const resTie = applyMove(st1v1, { from: [4, 3], to: [3, 3] });
-  assert.equal(resTie.board[3][3], null);
-  assert.equal(resTie.board[3][4], null);
+  assert.ok(resTie.board[3][3] && resTie.board[3][3].owner === "W");
+  assert.ok(resTie.board[3][4] && resTie.board[3][4].owner === "B");
+  assert.equal(resTie.lastMove.combat.outcome, "tie");
 
   // 1v1 lose (White rolls 1 next to Black 5)
   st1v1.board[4][3] = { owner: "W", die: { top: 3, north: 6, east: 2 } }; // N roll -> top=1
@@ -157,16 +158,34 @@ test("Battle mode forbids jumps and resolves 1v1, 2v1 flanking, 1v2 trap, breakt
   assert.equal(resLose.board[3][3], null);
   assert.ok(resLose.board[3][4] && resLose.board[3][4].owner === "B");
 
-  // 3) 2v1 flanking victory: mover top=3 + ally top=4 = 7 > enemy top=6 -> mover SURVIVES!
-  const stFlank = createInitialState(MODES.BATTLE);
-  stFlank.board = createEmptyBoard();
-  stFlank.board[4][3] = { owner: "W", die: { ...INITIAL_DIE_W } }; // N roll -> top=3
-  stFlank.board[3][5] = { owner: "W", die: { top: 4, north: 1, east: 2 } }; // already adjacent to (3,4)
-  stFlank.board[3][4] = { owner: "B", die: { top: 6, north: 3, east: 5 } };
-  const afterFlank = applyMove(stFlank, { from: [4, 3], to: [3, 3] });
-  assert.equal(afterFlank.board[3][4], null, "flanked enemy captured");
-  assert.ok(afterFlank.board[3][3] && afterFlank.board[3][3].owner === "W", "mover must survive");
-  assert.ok(afterFlank.board[3][5] && afterFlank.board[3][5].owner === "W", "ally must survive");
+  // 3) Reachable 2v1 flanking via standoff from standard opening:
+  //    W(3,2)[top=4] and B(3,3)[top=4] tie into a standoff, then W(3,4)[top=4] flanks!
+  let flankGame = createInitialState(MODES.BATTLE);
+  const openingSeq = [
+    { from: [6, 2], to: [5, 2] }, // W top=3
+    { from: [0, 3], to: [1, 3] }, // B top=3
+    { from: [5, 2], to: [4, 2] }, // W top=1
+    { from: [1, 3], to: [2, 3] }, // B top=1
+    { from: [4, 2], to: [3, 2] }, // W top=4
+    { from: [2, 3], to: [3, 3] }, // B top=4 -> 4==4 standoff!
+  ];
+  for (const mv of openingSeq) flankGame = applyMove(flankGame, mv);
+  assert.equal(flankGame.lastMove.combat.outcome, "tie");
+  assert.ok(flankGame.board[3][2] && flankGame.board[3][2].owner === "W");
+  assert.ok(flankGame.board[3][3] && flankGame.board[3][3].owner === "B");
+
+  const flankSeq = [
+    { from: [6, 4], to: [5, 4] },
+    { from: [0, 0], to: [1, 0] },
+    { from: [5, 4], to: [4, 4] },
+    { from: [1, 0], to: [2, 0] },
+    { from: [4, 4], to: [3, 4] }, // W top=4 + ally W(3,2) top=4 = 8 > B(3,3) top=4
+  ];
+  for (const mv of flankSeq) flankGame = applyMove(flankGame, mv);
+  assert.equal(flankGame.lastMove.combat.outcome, "win");
+  assert.equal(flankGame.board[3][3], null, "flanked enemy captured");
+  assert.ok(flankGame.board[3][2] && flankGame.board[3][2].owner === "W", "standoff ally survives");
+  assert.ok(flankGame.board[3][4] && flankGame.board[3][4].owner === "W", "flanking mover survives");
 
   // 4) 1v2 walk-into-trap: mover top=5 walks between two enemy 3s (sum=6 > 5) -> mover dies
   const stTrap = createInitialState(MODES.BATTLE);
@@ -192,12 +211,34 @@ test("Battle mode forbids jumps and resolves 1v1, 2v1 flanking, 1v2 trap, breakt
   assert.ok(undone.board[5][3] && undone.board[5][3].owner === "W");
 });
 
-test("Protocol snapshot round-trip hash matches and AI responds within <150ms", () => {
+test("Protocol snapshot hash enforcement, metrics recomputation, frozen state, multi-orientation & AI <150ms", () => {
   for (const mode of [MODES.CLASSIC, MODES.BATTLE]) {
     const st = createInitialState(mode);
     const snap = serializeSnapshot(st);
     const restored = deserializeSnapshot(snap);
     assert.equal(computeStateHash(restored), computeStateHash(st));
+
+    // Missing hash rejected by default
+    assert.throws(() => deserializeSnapshot({ snapshot: snap.snapshot }), /Missing snapshot stateHash/);
+
+    // Tampered derived metrics recomputed cleanly from board
+    const tampered = {
+      snapshot: { ...snap.snapshot, scores: { W: 99, B: 99 }, counts: { W: 0, B: 0 } },
+      stateHash: snap.stateHash,
+    };
+    const cleaned = deserializeSnapshot(tampered);
+    assert.deepEqual(cleaned.counts, { W: 7, B: 7 });
+    assert.deepEqual(cleaned.scores, { W: 0, B: 0 });
+
+    // Deeply frozen state does not throw in getLegalMoves
+    const deepFreeze = (obj) => {
+      if (!obj || typeof obj !== "object") return obj;
+      Object.freeze(obj);
+      for (const v of Object.values(obj)) deepFreeze(v);
+      return obj;
+    };
+    const frozenBattle = deepFreeze(createInitialState(MODES.BATTLE));
+    assert.ok(getLegalMoves(frozenBattle, 6, 3).length > 0);
 
     for (const diff of ["easy", "medium", "hard"]) {
       const t0 = performance.now();
@@ -207,4 +248,17 @@ test("Protocol snapshot round-trip hash matches and AI responds within <150ms", 
       assert.ok(dt < 150, `${mode} ${diff} took ${dt.toFixed(1)}ms`);
     }
   }
+
+  // Multi-orientation fallback without steps picks highest topValue deterministically:
+  // From (5,3), E tilt+N jump+W jump reaches (3,2) with top=5, whereas W tilt+N jump reaches (3,2) with top=2
+  const multi = createInitialState(MODES.CLASSIC);
+  multi.board = createEmptyBoard();
+  multi.board[5][3] = { owner: "W", die: { ...INITIAL_DIE_W } };
+  multi.board[4][4] = { owner: "B", die: { ...INITIAL_DIE_B } };
+  multi.board[3][3] = { owner: "B", die: { ...INITIAL_DIE_B } };
+  multi.board[4][2] = { owner: "B", die: { ...INITIAL_DIE_B } };
+  const multiMoves = getLegalMoves(multi, 5, 3).filter((m) => m.to[0] === 3 && m.to[1] === 2);
+  assert.equal(multiMoves.length, 2);
+  const picked = applyMove(multi, { from: [5, 3], to: [3, 2] });
+  assert.equal(picked.lastMove.topValue, 5);
 });

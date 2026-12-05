@@ -73,7 +73,7 @@ export function cloneState(state, includeHistory = true) {
     winner: state.winner,
     winReason: state.winReason,
     lastMove: state.lastMove ? structuredClone(state.lastMove) : null,
-    history: includeHistory ? state.history.map((h) => structuredClone(h)) : [],
+    history: includeHistory ? state.history.slice() : [],
   };
 }
 
@@ -116,15 +116,20 @@ export function recomputeMetrics(state) {
   return { wBaseCount, bBaseCount };
 }
 
-export function resolveBattleCombat(board, tr, tc, movedDie, owner) {
+export function resolveBattleCombat(board, tr, tc, movedDie, owner, ignoreCoord = null) {
   const opp = owner === "W" ? "B" : "W";
+  const cellAt = (r, c) => {
+    if (!inBounds(r, c)) return null;
+    if (ignoreCoord && r === ignoreCoord[0] && c === ignoreCoord[1]) return null;
+    return board[r][c];
+  };
+
   const adjEnemies = [];
   for (const dir of ["N", "S", "E", "W"]) {
     const [dr, dc] = DIR_DELTA[dir];
     const nr = tr + dr;
     const nc = tc + dc;
-    if (!inBounds(nr, nc)) continue;
-    const cell = board[nr][nc];
+    const cell = cellAt(nr, nc);
     if (cell && cell.owner === opp) {
       adjEnemies.push({ r: nr, c: nc, top: cell.die.top });
     }
@@ -135,16 +140,14 @@ export function resolveBattleCombat(board, tr, tc, movedDie, owner) {
 
   if (adjEnemies.length === 1) {
     const enemy = adjEnemies[0];
-    const allies = [];
     let allySum = movedDie.top;
     for (const dir of ["N", "S", "E", "W"]) {
       const [dr, dc] = DIR_DELTA[dir];
       const ar = enemy.r + dr;
       const ac = enemy.c + dc;
-      if (!inBounds(ar, ac) || (ar === tr && ac === tc)) continue;
-      const cell = board[ar][ac];
+      if (ar === tr && ac === tc) continue;
+      const cell = cellAt(ar, ac);
       if (cell && cell.owner === owner) {
-        allies.push({ r: ar, c: ac, top: cell.die.top });
         allySum += cell.die.top;
       }
     }
@@ -152,7 +155,8 @@ export function resolveBattleCombat(board, tr, tc, movedDie, owner) {
       return { captures: [enemy], alliesLost: [], selfLost: false, outcome: "win" };
     }
     if (allySum === enemy.top) {
-      return { captures: [enemy], alliesLost: allies, selfLost: true, outcome: "tie" };
+      // Tie creates a standoff on the board so a second friendly die can flank on a later turn
+      return { captures: [], alliesLost: [], selfLost: false, outcome: "tie" };
     }
     return { captures: [], alliesLost: [], selfLost: true, outcome: "lose" };
   }
@@ -163,7 +167,7 @@ export function resolveBattleCombat(board, tr, tc, movedDie, owner) {
     return { captures: adjEnemies, alliesLost: [], selfLost: false, outcome: "win" };
   }
   if (movedDie.top === enemySum) {
-    return { captures: adjEnemies, alliesLost: [], selfLost: true, outcome: "tie" };
+    return { captures: [], alliesLost: [], selfLost: false, outcome: "tie" };
   }
   return { captures: [], alliesLost: [], selfLost: true, outcome: "lose" };
 }
@@ -183,11 +187,7 @@ export function getLegalMoves(state, r, c) {
       const nc = c + dc;
       if (!inBounds(nr, nc) || state.board[nr][nc] !== null) continue;
       const finalDie = rollDie(piece.die, dir);
-      // Temporarily remove origin piece before evaluating adjacency
-      const saved = state.board[r][c];
-      state.board[r][c] = null;
-      const combat = resolveBattleCombat(state.board, nr, nc, finalDie, piece.owner);
-      state.board[r][c] = saved;
+      const combat = resolveBattleCombat(state.board, nr, nc, finalDie, piece.owner, [r, c]);
       moves.push({
         from: [r, c],
         to: [nr, nc],
@@ -348,7 +348,14 @@ export function findMatchingLegalMove(state, moveSpec) {
     );
     if (exact) return exact;
   }
-  return legal.find((m) => m.to[0] === tr && m.to[1] === tc) || null;
+  let candidates = legal.filter((m) => m.to[0] === tr && m.to[1] === tc);
+  if (candidates.length === 0) return null;
+  if (moveSpec.topValue != null) {
+    const byTop = candidates.filter((m) => m.topValue === moveSpec.topValue);
+    if (byTop.length > 0) candidates = byTop;
+  }
+  candidates.sort((a, b) => b.topValue - a.topValue || a.steps.length - b.steps.length);
+  return candidates[0];
 }
 
 export function applyMove(state, moveSpec, options = {}) {
@@ -458,14 +465,15 @@ function finishClassicByScore(state) {
 }
 
 export function undoLastMove(state, steps = 1) {
-  if (!state.history || state.history.length === 0) return null;
-  let cur = cloneState(state, true);
+  if (!state.history || state.history.length === 0 || steps <= 0) return null;
+  const remaining = state.history.slice();
   let popped = null;
   for (let i = 0; i < steps; i++) {
-    if (cur.history.length === 0) break;
-    popped = cur.history.pop();
-    popped.history = cur.history;
-    cur = popped;
+    if (remaining.length === 0) break;
+    popped = remaining.pop();
   }
-  return popped ? cur : null;
+  if (!popped) return null;
+  const restored = cloneState(popped, false);
+  restored.history = remaining;
+  return restored;
 }

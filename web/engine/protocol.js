@@ -1,5 +1,5 @@
 // Deterministic state hash & compact wire protocol helpers.
-import { cloneState } from "./rules.js";
+import { cloneState, recomputeMetrics } from "./rules.js";
 
 export const MSG_TYPES = Object.freeze({
   MOVE_INTENT: "MOVE_INTENT",
@@ -40,9 +40,13 @@ export function serializeSnapshot(state) {
   };
 }
 
-export function deserializeSnapshot(payload) {
+export function deserializeSnapshot(payload, options = {}) {
   if (!payload || !payload.snapshot) throw new Error("Invalid snapshot payload");
+  if (!options.allowMissingHash && !payload.stateHash) {
+    throw new Error("Missing snapshot stateHash");
+  }
   const st = cloneState(payload.snapshot, false);
+  recomputeMetrics(st);
   if (payload.stateHash && computeStateHash(st) !== payload.stateHash) {
     throw new Error("Snapshot stateHash mismatch");
   }
