@@ -190,7 +190,7 @@ function createStrictMockNetwork({
               queueMicrotask(() => {
                 const targetCh = linkedPeer && linkedPeer.channels[0];
                 if (targetCh && targetCh.readyState === 'open' && targetCh.onmessage) {
-                  targetCh.onmessage({ data });
+                  targetCh.onmessage(typeof MessageEvent === 'function' ? new MessageEvent('message', { data }) : { data });
                 }
               });
             },
@@ -295,7 +295,7 @@ function createStrictMockNetwork({
                   queueMicrotask(() => {
                     const hostCh = channels[0];
                     if (hostCh && hostCh.readyState === 'open' && hostCh.onmessage) {
-                      hostCh.onmessage({ data });
+                      hostCh.onmessage(typeof MessageEvent === 'function' ? new MessageEvent('message', { data }) : { data });
                     }
                   });
                 },

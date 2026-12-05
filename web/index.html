@@ -65,6 +65,9 @@
           />
           <button type="button" id="btn-join-room" class="secondary-btn join-btn">加入</button>
         </div>
+        <button type="button" id="btn-offline-qr" class="ghost-btn full-btn offline-entry-btn">
+          纯断网双机互扫（无服务器）
+        </button>
         <p id="lobby-status-msg" class="hint-text" role="status"></p>
       </section>
 
@@ -195,6 +198,52 @@
         <div class="modal-footer qr-actions">
           <button type="button" id="btn-copy-link" class="secondary-btn">复制邀请链接</button>
           <button type="button" id="btn-qr-go" class="primary-btn">查看棋盘</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Offline QR Pairing Modal -->
+    <div id="modal-offline-qr" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card offline-card">
+        <div class="modal-header">
+          <span class="badge-pill">纯断网双机互扫</span>
+          <button type="button" id="btn-offline-close" class="ghost-btn">关闭</button>
+        </div>
+
+        <div id="offline-step-choose" class="offline-step">
+          <p class="offline-desc">完全无需服务器，同 Wi-Fi 或个人热点下通过两次二维码/口令直连对局。</p>
+          <button type="button" id="btn-offline-host" class="primary-btn full-btn">发起离线局（生成邀请码）</button>
+          <button type="button" id="btn-offline-guest" class="secondary-btn full-btn">加入离线局（扫/贴对方码）</button>
+        </div>
+
+        <div id="offline-step-host" class="offline-step hidden">
+          <p class="offline-desc">1. 让家人扫描下方邀请二维码（或复制口令发给对方）：</p>
+          <div id="offline-host-qr" class="qr-svg-box offline-qr-box"></div>
+          <button type="button" id="btn-offline-copy-offer" class="secondary-btn full-btn">复制邀请口令</button>
+          <p class="offline-desc">2. 填入或扫描家人的应答码（DA1:...）：</p>
+          <textarea id="offline-answer-input" class="offline-token-input" rows="2" placeholder="粘贴或扫码填入家人的应答口令 (DA1:...)"></textarea>
+          <div class="offline-btn-row">
+            <button type="button" id="btn-offline-scan-answer" class="secondary-btn hidden">扫码填入</button>
+            <button type="button" id="btn-offline-confirm-answer" class="primary-btn">确认应答码并开战</button>
+          </div>
+          <p id="offline-host-status" class="qr-peer-status" role="status"></p>
+        </div>
+
+        <div id="offline-step-guest" class="offline-step hidden">
+          <p class="offline-desc">1. 填入或扫描房主的邀请码（DO1:...）：</p>
+          <textarea id="offline-offer-input" class="offline-token-input" rows="2" placeholder="粘贴或扫码填入房主的邀请口令 (DO1:...)"></textarea>
+          <div class="offline-btn-row">
+            <button type="button" id="btn-offline-scan-offer" class="secondary-btn hidden">扫码填入</button>
+            <button type="button" id="btn-offline-gen-answer" class="primary-btn">生成应答码</button>
+          </div>
+          <div id="offline-guest-qr" class="qr-svg-box offline-qr-box hidden"></div>
+          <button type="button" id="btn-offline-copy-answer" class="secondary-btn full-btn hidden">复制应答口令</button>
+          <p id="offline-guest-status" class="qr-peer-status" role="status"></p>
+        </div>
+
+        <div id="offline-scanner-wrap" class="offline-scanner-wrap hidden">
+          <video id="offline-scanner-video" class="offline-scanner-video" playsinline muted></video>
+          <button type="button" id="btn-offline-scanner-stop" class="ghost-btn full-btn">停止扫码</button>
         </div>
       </div>
     </div>

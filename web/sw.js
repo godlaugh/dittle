@@ -1,4 +1,4 @@
-const CACHE_NAME = "dittle-shell-v1";
+const CACHE_NAME = "dittle-shell-v2";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -12,6 +12,8 @@ const SHELL_ASSETS = [
   "./engine/ai.js",
   "./engine/protocol.js",
   "./net/roomClient.js",
+  "./net/qwbp.js",
+  "./net/qrOffline.js",
   "./ui/board3d.js",
   "./ui/qr.js",
   "./ui/sfx.js",

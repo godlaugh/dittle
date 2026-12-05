@@ -377,7 +377,7 @@ export function createBoard3D(rootEl, { onCellTap, onMoveTap } = {}) {
             badgeText = `吃 ${primary.topValue}`;
           } else if (outcome === "tie") {
             toneClass = "tone-tie";
-            badgeText = `换 ${primary.topValue}`;
+            badgeText = `持 ${primary.topValue}`;
           } else if (outcome === "lose") {
             toneClass = "tone-lose";
             badgeText = `危 ${primary.topValue}`;

@@ -168,7 +168,7 @@ export function createQrOfflineTransport(options = {}) {
     };
     dc.onmessage = (event) => {
       if (status === 'closed') return;
-      const data = event && Object.prototype.hasOwnProperty.call(event, 'data') ? event.data : event;
+      const data = event && typeof event === 'object' && 'data' in event ? event.data : event;
       handleIncomingPayload(data);
     };
     dc.onclose = () => {

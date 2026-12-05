@@ -176,6 +176,65 @@ async function run() {
     await deskPage.screenshot({ path: path.join(SHOTS_DIR, "04-passplay-desktop.png") });
     await deskCtx.close();
 
+    // 5) Dual-Phone Offline QR WebRTC Handshake E2E (390x844, zero server signaling)
+    const offHostCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const offGuestCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const offHost = await offHostCtx.newPage();
+    const offGuest = await offGuestCtx.newPage();
+    attachErrorCollector(offHost, "OfflineHost", errors);
+    attachErrorCollector(offGuest, "OfflineGuest", errors);
+
+    await offHost.goto(BASE_URL, { waitUntil: "networkidle" });
+    await offHost.click("#btn-offline-qr");
+    await offHost.click("#btn-offline-host");
+    await offHost.waitForSelector('#offline-host-qr[data-token] svg');
+    const offerToken = (await offHost.getAttribute("#offline-host-qr", "data-token"))?.trim();
+    assert.ok(offerToken && offerToken.startsWith("DO1:"), `Expected DO1 token, got ${offerToken}`);
+    await assertNoOverflow(offHost, "Offline QR Host Modal 390x844", false);
+    await offHost.screenshot({ path: path.join(SHOTS_DIR, "05-offline-qr.png") });
+
+    await offGuest.goto(BASE_URL, { waitUntil: "networkidle" });
+    await offGuest.click("#btn-offline-qr");
+    await offGuest.click("#btn-offline-guest");
+    await offGuest.fill("#offline-offer-input", offerToken);
+    await offGuest.click("#btn-offline-gen-answer");
+    await offGuest.waitForSelector('#offline-guest-qr[data-token] svg');
+    const answerToken = (await offGuest.getAttribute("#offline-guest-qr", "data-token"))?.trim();
+    assert.ok(answerToken && answerToken.startsWith("DA1:"), `Expected DA1 token, got ${answerToken}`);
+    await assertNoOverflow(offGuest, "Offline QR Guest Modal 390x844", false);
+
+    await offHost.fill("#offline-answer-input", answerToken);
+    await offHost.click("#btn-offline-confirm-answer");
+
+    await Promise.all([
+      offHost.waitForSelector("#view-game:not(.hidden)"),
+      offGuest.waitForSelector("#view-game:not(.hidden)"),
+      offHost.waitForFunction(() => document.querySelector("#lbl-net-text")?.textContent?.trim() === "离线直连"),
+      offGuest.waitForFunction(() => document.querySelector("#lbl-net-text")?.textContent?.trim() === "离线直连"),
+    ]);
+    assert.equal((await offHost.textContent("#lbl-room-tag"))?.trim(), "离线互扫");
+    assert.equal((await offGuest.textContent("#lbl-room-tag"))?.trim(), "离线互扫");
+    await assertNoOverflow(offHost, "Offline Game Host 390x844", true);
+    await assertNoOverflow(offGuest, "Offline Game Guest 390x844", true);
+
+    // Mirrored move exchange over pure offline WebRTC DataChannel
+    await offHost.click('.board-cell[data-dr="6"][data-dc="3"]');
+    await offHost.waitForSelector('.move-target[data-dr="5"][data-dc="3"]');
+    await offHost.click('.move-target[data-dr="5"][data-dc="3"]');
+    await offHost.waitForSelector('.die-slot[data-r="5"][data-c="3"]');
+
+    await offGuest.waitForSelector('.die-slot[data-r="5"][data-c="3"]');
+    await offGuest.waitForSelector('#turn-badge-self:not(.hidden)');
+    await offGuest.click('.board-cell[data-dr="6"][data-dc="3"]');
+    await offGuest.waitForSelector('.move-target[data-dr="5"][data-dc="3"]');
+    await offGuest.click('.move-target[data-dr="5"][data-dc="3"]');
+
+    await offHost.waitForSelector('.die-slot[data-r="1"][data-c="3"]');
+    await offHost.waitForSelector('#turn-badge-self:not(.hidden)');
+
+    await offHostCtx.close();
+    await offGuestCtx.close();
+
     assert.equal(errors.length, 0, `Errors detected during QA:\n${errors.join("\n")}`);
     console.log("ALL E2E CHECKS PASSED WITH 0 ERRORS AND 0 OVERFLOWS");
   } finally {

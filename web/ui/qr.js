@@ -9,7 +9,7 @@ export function renderQrSvg(text, options = {}) {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="QR unavailable"><rect width="120" height="120" fill="${light}"/><text x="60" y="64" text-anchor="middle" font-size="12" fill="${dark}">QR Loading</text></svg>`;
   }
 
-  const qr = qrcodeFactory(0, "M");
+  const qr = qrcodeFactory(0, options.ecc || "M");
   qr.addData(String(text));
   qr.make();
 
