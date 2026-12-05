@@ -627,13 +627,10 @@ textarea:focus-visible {
   background-size: cover;
   background-repeat: no-repeat;
   box-shadow:
-    0 4px 0 #a87a3c,
-    0 6px 0 #7f5824,
-    0 16px 30px -6px rgba(42, 26, 8, 0.3),
-    0 6px 12px -4px rgba(42, 26, 8, 0.16),
-    inset 0 0 0 1px rgba(96, 58, 16, 0.42),
-    inset 0 1.5px 1px rgba(255, 250, 232, 0.5),
-    inset 0 -2px 3px rgba(92, 54, 14, 0.28);
+    0 12px 28px -8px rgba(42, 26, 8, 0.24),
+    0 4px 10px -4px rgba(42, 26, 8, 0.12),
+    inset 0 0 0 1px rgba(96, 58, 16, 0.36),
+    inset 0 1px 0 rgba(255, 250, 232, 0.45);
 }
 
 .board-surface {
