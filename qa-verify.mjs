@@ -113,8 +113,8 @@ async function run() {
         await p.waitForSelector(".tutorial-card");
 
         const tutMetrics = [];
-        const expectedDieCounts = [2, 4, 5];
-        for (let idx = 0; idx < 3; idx++) {
+        const expectedDieCounts = [2, 4, 5, 7];
+        for (let idx = 0; idx < expectedDieCounts.length; idx++) {
           if (idx > 0) {
             await p.click(".tut-next");
           }

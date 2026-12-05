@@ -1,4 +1,4 @@
-// 3-step visual micro-tutorial explaining 3D rolling, classic jumping, and the 6-step parity trap.
+// 4-step visual micro-tutorial explaining 3D rolling, classic jumping, the 6-step parity trap, and battle mode flanking.
 
 const SEEN_KEY = "dittle_tutorial_seen_v1";
 const DIE_SIZE = 36;
@@ -113,6 +113,10 @@ function renderDie(prefix, x, y, face, { tone = "W", opacity = 1 } = {}) {
   return opacity !== 1 ? `<g opacity="${opacity}">${inner}</g>` : inner;
 }
 
+function renderCaptureCross(x, y) {
+  return `<path d="M${x + 11} ${y + 11}l14 14M${x + 25} ${y + 11}l-14 14" fill="none" stroke="#c4332f" stroke-width="2.2" stroke-linecap="round"/>`;
+}
+
 function renderPreviewPill(cx, cy, text, tone = "normal") {
   const w = 30;
   const h = 20;
@@ -208,7 +212,7 @@ const STEPS = [
   },
   {
     title: "3. 避开“直线 6 步拿 1 分”陷阱",
-    body: "初始朝上 6 点如果傻傻直走 6 步到对面底线，顶面刚好翻成 1 点！想拿高分记得拐弯改奇偶，或借同伴搭桥飞跳。若选「战斗对决」，则会禁跳比大小拼合击。",
+    body: "初始朝上 6 点如果傻傻直走 6 步到对面底线，顶面刚好翻成 1 点！想拿高分记得拐弯改奇偶，或借同伴搭桥飞跳冲线。",
     svg: `<svg viewBox="0 0 320 168" class="tut-illus" aria-hidden="true">
       ${sharedDefs("s3-")}
       <!-- Top Trap Card -->
@@ -240,6 +244,57 @@ const STEPS = [
       <text x="138" y="151" text-anchor="middle" font-size="10.8" font-weight="700" fill="#257a52">拐弯改奇偶 / 借跳保点</text>
       ${renderDie("s3-", 220, 116, 5, { tone: "win" })}
       ${renderDie("s3-", 264, 116, 6, { tone: "win" })}
+    </svg>`,
+  },
+  {
+    title: "4. 战斗模式：禁跳、碰撞与 2v1 夹击",
+    body: "「战斗对决」全程禁跳，只能单步翻滚。落点紧贴敌骰即比大小（大吃小、同点相持）；多枚己骰同时贴敌则点数相加夹击吃子！率先存活冲到底线或吃光对手即胜。",
+    svg: `<svg viewBox="0 0 320 168" class="tut-illus" aria-hidden="true">
+      ${sharedDefs("s4-")}
+      <!-- Top Card: 1v1 clash -->
+      <rect x="8" y="6" width="304" height="74" rx="11" fill="#faf8f3" stroke="#e3dac7" stroke-width="1.2"/>
+      <text x="18" y="22" font-size="11.5" font-weight="700" fill="#22262c">1v1 贴身比点（禁借跳）</text>
+      <rect x="208" y="10" width="94" height="18" rx="9" fill="#e8eff6"/>
+      <text x="255" y="22.5" text-anchor="middle" font-size="10.2" font-weight="700" fill="#284b6a">大吃小 · 同点相持</text>
+
+      <!-- Left half: 5 > 3 capture -->
+      ${renderDie("s4-", 18, 34, 5, { tone: "win" })}
+      <text x="66" y="57" text-anchor="middle" font-size="15" font-weight="800" fill="#257a52">&gt;</text>
+      ${renderDie("s4-", 78, 34, 3, { tone: "B", opacity: 0.66 })}
+      ${renderCaptureCross(78, 34)}
+      <rect x="120" y="43" width="28" height="18" rx="9" fill="#dcfce7"/>
+      <text x="134" y="55.5" text-anchor="middle" font-size="9.8" font-weight="700" fill="#257a52">吃子</text>
+
+      <!-- Divider -->
+      <line x1="160" y1="34" x2="160" y2="70" stroke="rgba(34,38,44,0.14)" stroke-width="1" stroke-dasharray="3 2.5"/>
+
+      <!-- Right half: 4 = 4 tie standoff -->
+      ${renderDie("s4-", 172, 34, 4)}
+      <text x="220" y="57" text-anchor="middle" font-size="15" font-weight="800" fill="#b57214">=</text>
+      ${renderDie("s4-", 232, 34, 4, { tone: "B" })}
+      <rect x="274" y="43" width="28" height="18" rx="9" fill="#fef3c7"/>
+      <text x="288" y="55.5" text-anchor="middle" font-size="9.8" font-weight="700" fill="#b57214">相持</text>
+
+      <!-- Bottom Card: 2v1 flanking -->
+      <rect x="8" y="88" width="304" height="74" rx="11" fill="#f3faf6" stroke="#c0e2cd" stroke-width="1.2"/>
+      <text x="18" y="104" font-size="11.5" font-weight="700" fill="#257a52">2v1 夹击吃子</text>
+      <rect x="208" y="92" width="94" height="18" rx="9" fill="#dcfce7"/>
+      <text x="255" y="104.5" text-anchor="middle" font-size="10.2" font-weight="700" fill="#257a52">合击 3+4=7 &gt; 6</text>
+
+      <!-- 3-cell mini Hon-Kaya wooden strip -->
+      <rect x="18" y="111" width="148" height="46" rx="7" fill="url(#s4-wood)" stroke="rgba(96,58,16,0.36)" stroke-width="1.1"/>
+      <rect x="23" y="113" width="138" height="42" rx="2" fill="none" stroke="rgba(38,22,6,0.5)" stroke-width="1.1"/>
+      <line x1="69" y1="113" x2="69" y2="155" stroke="rgba(42,24,6,0.34)" stroke-width="1"/>
+      <line x1="115" y1="113" x2="115" y2="155" stroke="rgba(42,24,6,0.34)" stroke-width="1"/>
+      ${renderDie("s4-", 28, 116, 3, { tone: "win" })}
+      ${renderDie("s4-", 74, 116, 6, { tone: "B", opacity: 0.66 })}
+      ${renderCaptureCross(74, 116)}
+      ${renderDie("s4-", 120, 116, 4, { tone: "win" })}
+
+      <!-- Right summary callout -->
+      <text x="239" y="129" text-anchor="middle" font-size="11" font-weight="700" fill="#257a52">两侧紧贴 · 点数相加</text>
+      <rect x="181" y="136" width="116" height="19" rx="9.5" fill="#257a52"/>
+      <text x="239" y="149" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ffffff">3 + 4 = 7 吃掉黑 6</text>
     </svg>`,
   },
 ];
