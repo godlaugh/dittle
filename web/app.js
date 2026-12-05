@@ -1,6 +1,12 @@
-// Dittle · 骰子对决 frontend coordinator (Local Pass-and-Play, 3-Tier AI, and Online Session Hooks).
+// Dittle · 骰子对决 frontend coordinator (Local Pass-and-Play, 3-Tier AI, and WebRTC/WS Online Multiplayer).
 import { chooseAIMove } from "./engine/ai.js";
 import { getFaces, mirrorDie } from "./engine/dieMath.js";
+import {
+  MSG_TYPES,
+  computeStateHash,
+  deserializeSnapshot,
+  serializeSnapshot,
+} from "./engine/protocol.js";
 import {
   MODES,
   applyMove,
@@ -10,12 +16,56 @@ import {
   getLegalMoves,
   undoLastMove,
 } from "./engine/rules.js";
+import { createRoomClient } from "./net/roomClient.js";
 import { createBoard3D } from "./ui/board3d.js";
 import { renderQrSvg } from "./ui/qr.js";
 import * as sfx from "./ui/sfx.js";
 import { markTutorialSeen, mountTutorial, shouldAutoShowTutorial } from "./ui/tutorial.js";
 
 const STATS_KEY = "dittle_stats_v1";
+const ONLINE_SESSION_KEY = "dittle_online_session_v1";
+
+function newClientId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function saveOnlineSession() {
+  try {
+    if (!session.roomCode || !session.role || !session.clientId) return;
+    const payload = {
+      roomCode: session.roomCode,
+      role: session.role,
+      clientId: session.clientId,
+      mode: session.gameState.mode,
+      pieRule: session.gameState.pieRule,
+    };
+    if (session.role === "host") {
+      payload.hostState = serializeSnapshot(session.gameState);
+    }
+    sessionStorage.setItem(ONLINE_SESSION_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function loadOnlineSession() {
+  try {
+    return JSON.parse(sessionStorage.getItem(ONLINE_SESSION_KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+
+function clearOnlineSession() {
+  try {
+    sessionStorage.removeItem(ONLINE_SESSION_KEY);
+  } catch {
+    // Ignore
+  }
+}
 
 const EMOTES = [
   {
@@ -496,7 +546,12 @@ function leaveToLobby() {
   }
   session.roomCode = null;
   session.role = null;
+  session.clientId = null;
   session.peerConnected = false;
+  clearOnlineSession();
+  if (location.search.includes("room=")) {
+    history.replaceState(null, "", location.pathname);
+  }
   el.modalQr.classList.add("hidden");
   el.modalPrompt.classList.add("hidden");
   el.modalGameover.classList.add("hidden");
@@ -719,5 +774,404 @@ bindEvents();
 if (shouldAutoShowTutorial()) {
   el.btnOpenTutorial.textContent = "30秒玩法指引（新玩家推荐）";
 }
+
+function performHostUndo() {
+  const prev = undoLastMove(session.gameState, 1);
+  if (!prev) return;
+  session.gameState = prev;
+  clearSelection();
+  el.modalGameover.classList.add("hidden");
+  sfx.playSelect();
+  saveOnlineSession();
+  renderGame();
+  session.roomClient?.send({
+    type: MSG_TYPES.SYNC_SNAPSHOT,
+    reason: "undo",
+    ...serializeSnapshot(session.gameState),
+  });
+}
+
+function performHostRematch() {
+  session.statsRecordedForSeq = -1;
+  session.gameState = createInitialState(session.gameState.mode, {
+    pieRule: session.gameState.pieRule,
+  });
+  clearSelection();
+  el.modalGameover.classList.add("hidden");
+  saveOnlineSession();
+  renderGame();
+  session.roomClient?.send({
+    type: MSG_TYPES.SYNC_SNAPSHOT,
+    reason: "rematch",
+    ...serializeSnapshot(session.gameState),
+  });
+}
+
+function connectOnlineSession({
+  roomCode,
+  role,
+  clientId,
+  mode = MODES.CLASSIC,
+  pieRule = false,
+  restoredState = null,
+  openQr = false,
+}) {
+  clearTimeout(aiTimer);
+  session.aiThinking = false;
+  if (session.roomClient) {
+    session.roomClient.close();
+    session.roomClient = null;
+  }
+
+  session.playType = "online";
+  session.roomCode = roomCode;
+  session.role = role;
+  session.clientId = clientId;
+  session.mySide = role === "host" ? "W" : "B";
+  session.perspective = session.mySide;
+  session.peerConnected = false;
+  session.statsRecordedForSeq = -1;
+  session.gameState =
+    restoredState || createInitialState(mode, { pieRule: mode === MODES.BATTLE && pieRule });
+  clearSelection();
+
+  saveOnlineSession();
+  if (new URLSearchParams(location.search).get("room") !== roomCode) {
+    history.replaceState(null, "", `${location.pathname}?room=${roomCode}`);
+  }
+
+  const sendSnapshot = (reason = "sync") => {
+    session.roomClient?.send({
+      type: MSG_TYPES.SYNC_SNAPSHOT,
+      reason,
+      ...serializeSnapshot(session.gameState),
+    });
+  };
+
+  session.onHostStateAdvance = (next) => {
+    saveOnlineSession();
+    session.roomClient?.send({
+      type: MSG_TYPES.MOVE_COMMIT,
+      seq: next.seq,
+      move: next.lastMove,
+      ...serializeSnapshot(next),
+    });
+  };
+
+  session.requestOnlineUndo = () => {
+    if (!session.peerConnected) {
+      showPrompt("无法悔棋", "需等对手在线并同意后才可悔棋。", [{ label: "知道了", primary: true }]);
+      return;
+    }
+    session.roomClient?.send({
+      type: MSG_TYPES.UNDO_REQUEST,
+      seq: session.gameState.seq,
+      fromRole: session.role,
+    });
+    showPrompt("已发送悔棋请求", "正在等待对手确认……", [{ label: "好的" }]);
+  };
+
+  session.requestOnlineRematch = () => {
+    if (!session.peerConnected) {
+      if (session.role === "host") performHostRematch();
+      return;
+    }
+    session.roomClient?.send({
+      type: MSG_TYPES.REMATCH_REQUEST,
+      fromRole: session.role,
+    });
+    showPrompt("已发起重开", "正在等待对手确认再来一局……", [{ label: "好的" }]);
+  };
+
+  el.netPill.className = "net-pill reconnecting";
+  el.lblNetText.textContent = "连接中…";
+  enterGameView();
+  if (openQr) openRoomQrModal(roomCode);
+
+  session.roomClient = createRoomClient({
+    roomCode,
+    role,
+    clientId,
+    playerName: role === "host" ? "房主" : "家人",
+    mode: session.gameState.mode,
+    pieRule: session.gameState.pieRule,
+    onStatus(st) {
+      if (st.error === "ROOM_NOT_FOUND") {
+        leaveToLobby();
+        setLobbyHint(`未找到房间 ${roomCode}，请核对 4 位房号或请房主重新建房`);
+        return;
+      }
+      if (st.error === "ROOM_FULL") {
+        leaveToLobby();
+        setLobbyHint(`房间 ${roomCode} 已有两位玩家正在对局`);
+        return;
+      }
+
+      session.peerConnected = st.peerOnline;
+      if (
+        role === "guest" &&
+        st.wsConnected &&
+        session.gameState.seq === 0 &&
+        st.roomMode &&
+        (st.roomMode !== session.gameState.mode || st.pieRule !== session.gameState.pieRule)
+      ) {
+        session.gameState = createInitialState(st.roomMode, { pieRule: st.pieRule });
+        renderGame();
+      }
+
+      if (st.channelType === "p2p") {
+        el.netPill.className = "net-pill p2p";
+        el.lblNetText.textContent = "内网直连";
+      } else if (st.channelType === "ws") {
+        el.netPill.className = "net-pill ws";
+        el.lblNetText.textContent = st.peerOnline ? "稳定中继" : "等待加入";
+      } else {
+        el.netPill.className = "net-pill reconnecting";
+        el.lblNetText.textContent = "重连中…";
+      }
+
+      el.qrPeerStatus.textContent = st.peerOnline
+        ? "对手已进房，点击「查看棋盘」即可对局！"
+        : "让家人扫此码，或输入四位数字加入";
+
+      if (role === "guest" && st.wsConnected && st.peerOnline && !restoredState) {
+        session.roomClient?.send({ type: MSG_TYPES.HELLO_SYNC, seq: session.gameState.seq });
+      }
+    },
+    onGameMessage(msg) {
+      if (!msg || !msg.type) return;
+
+      if (msg.type === "__PEER_JOINED__") {
+        if (role === "host") sendSnapshot("peer-joined");
+        else session.roomClient?.send({ type: MSG_TYPES.HELLO_SYNC, seq: session.gameState.seq });
+        return;
+      }
+
+      if (msg.type === "__VISIBILITY_RESUME__") {
+        if (role === "guest") {
+          session.roomClient?.send({ type: MSG_TYPES.HELLO_SYNC, seq: session.gameState.seq });
+        }
+        return;
+      }
+
+      if (msg.type === MSG_TYPES.HELLO_SYNC) {
+        if (role === "host") sendSnapshot("hello-sync");
+        return;
+      }
+
+      if (msg.type === MSG_TYPES.SYNC_SNAPSHOT) {
+        try {
+          const prevSeq = session.gameState.seq;
+          const snapState = deserializeSnapshot(msg);
+          session.gameState = snapState;
+          clearSelection();
+          el.modalPrompt.classList.add("hidden");
+          if (!snapState.winner) {
+            el.modalGameover.classList.add("hidden");
+            session.statsRecordedForSeq = -1;
+          }
+          if (msg.reason === "undo") sfx.playSelect();
+          else if (snapState.seq > 0 && snapState.seq !== prevSeq) playSoundForState(snapState);
+          saveOnlineSession();
+          renderGame();
+          if (snapState.winner) {
+            recordOutcomeIfNeeded(snapState);
+            showGameOverModal(snapState);
+          }
+        } catch {
+          // Ignore malformed snapshot
+        }
+        return;
+      }
+
+      if (msg.type === MSG_TYPES.MOVE_INTENT && role === "host") {
+        if (msg.seq !== session.gameState.seq || session.gameState.turn !== "B") {
+          sendSnapshot("resync");
+          return;
+        }
+        try {
+          commitLocalMove({ from: msg.from, to: msg.to, steps: msg.steps });
+        } catch {
+          sendSnapshot("illegal");
+        }
+        return;
+      }
+
+      if (msg.type === MSG_TYPES.PIE_SWAP && role === "host") {
+        if (canPieSwap(session.gameState) && session.gameState.turn === "B") {
+          session.gameState = applyPieSwap(session.gameState);
+          clearSelection();
+          sfx.playSelect();
+          saveOnlineSession();
+          renderGame();
+          sendSnapshot("pie-swap");
+        } else {
+          sendSnapshot("resync");
+        }
+        return;
+      }
+
+      if (msg.type === MSG_TYPES.MOVE_COMMIT && role === "guest") {
+        let applied = false;
+        if (msg.seq === session.gameState.seq + 1 && msg.move) {
+          try {
+            const next = applyMove(session.gameState, msg.move);
+            if (!msg.stateHash || computeStateHash(next) === msg.stateHash) {
+              session.gameState = next;
+              applied = true;
+            }
+          } catch {
+            applied = false;
+          }
+        }
+        if (!applied && msg.snapshot) {
+          try {
+            session.gameState = deserializeSnapshot(msg);
+            applied = true;
+          } catch {
+            applied = false;
+          }
+        }
+        if (applied) {
+          clearSelection();
+          playSoundForState(session.gameState);
+          saveOnlineSession();
+          renderGame();
+          if (session.gameState.winner) {
+            recordOutcomeIfNeeded(session.gameState);
+            showGameOverModal(session.gameState);
+          }
+        } else {
+          session.roomClient?.send({ type: MSG_TYPES.HELLO_SYNC, seq: session.gameState.seq });
+        }
+        return;
+      }
+
+      if (msg.type === MSG_TYPES.UNDO_REQUEST) {
+        showPrompt("悔棋请求", "对手请求悔棋一步，是否同意？", [
+          {
+            label: "拒绝",
+            onClick: () => session.roomClient?.send({ type: MSG_TYPES.UNDO_RESPONSE, accepted: false }),
+          },
+          {
+            label: "同意",
+            primary: true,
+            onClick: () => {
+              session.roomClient?.send({ type: MSG_TYPES.UNDO_RESPONSE, accepted: true });
+              if (session.role === "host") performHostUndo();
+            },
+          },
+        ]);
+        return;
+      }
+
+      if (msg.type === MSG_TYPES.UNDO_RESPONSE) {
+        el.modalPrompt.classList.add("hidden");
+        if (msg.accepted) {
+          if (session.role === "host") performHostUndo();
+        } else {
+          showPrompt("悔棋被婉拒", "对手希望继续当前棋局。", [{ label: "好的", primary: true }]);
+        }
+        return;
+      }
+
+      if (msg.type === MSG_TYPES.EMOTE) {
+        const senderSide = msg.side || (session.mySide === "W" ? "B" : "W");
+        showEmote(senderSide, msg.emoteId);
+        return;
+      }
+
+      if (msg.type === MSG_TYPES.REMATCH_REQUEST) {
+        showPrompt("再来一局", "对手邀请立即重新开局，是否接受？", [
+          {
+            label: "稍后",
+            onClick: () => session.roomClient?.send({ type: MSG_TYPES.REMATCH_ACCEPT, accepted: false }),
+          },
+          {
+            label: "接受重开",
+            primary: true,
+            onClick: () => {
+              session.roomClient?.send({ type: MSG_TYPES.REMATCH_ACCEPT, accepted: true });
+              if (session.role === "host") performHostRematch();
+            },
+          },
+        ]);
+        return;
+      }
+
+      if (msg.type === MSG_TYPES.REMATCH_ACCEPT) {
+        el.modalPrompt.classList.add("hidden");
+        if (msg.accepted && session.role === "host") {
+          performHostRematch();
+        }
+      }
+    },
+  });
+}
+
+session.startOnlineHost = async function startOnlineHost() {
+  sfx.unlockAudio();
+  setLobbyHint("正在创建房间…");
+  try {
+    const resp = await fetch("/api/rooms", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: session.selectedMode,
+        pieRule: session.selectedMode === MODES.BATTLE && session.pieRule,
+      }),
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    setLobbyHint("");
+    connectOnlineSession({
+      roomCode: data.room,
+      role: "host",
+      clientId: newClientId(),
+      mode: data.mode || session.selectedMode,
+      pieRule: Boolean(data.pieRule),
+      openQr: true,
+    });
+  } catch {
+    setLobbyHint("创建房间失败，请检查网络连接后重试");
+  }
+};
+
+session.startOnlineGuest = function startOnlineGuest(code) {
+  sfx.unlockAudio();
+  setLobbyHint("");
+  connectOnlineSession({
+    roomCode: code,
+    role: "guest",
+    clientId: newClientId(),
+  });
+};
+
+// Auto-join or restore online room if ?room=XXXX is present
+(() => {
+  const urlRoom = new URLSearchParams(location.search).get("room");
+  if (!urlRoom || !/^\d{4}$/.test(urlRoom)) return;
+  const saved = loadOnlineSession();
+  if (saved && saved.roomCode === urlRoom) {
+    let restoredState = null;
+    if (saved.role === "host" && saved.hostState) {
+      try {
+        restoredState = deserializeSnapshot(saved.hostState);
+      } catch {
+        restoredState = null;
+      }
+    }
+    connectOnlineSession({
+      roomCode: saved.roomCode,
+      role: saved.role,
+      clientId: saved.clientId || newClientId(),
+      mode: saved.mode || MODES.CLASSIC,
+      pieRule: Boolean(saved.pieRule),
+      restoredState,
+    });
+  } else {
+    session.startOnlineGuest(urlRoom);
+  }
+})();
 
 export { session, el, renderGame, showEmote, showPrompt, showGameOverModal, enterGameView, openRoomQrModal, clearSelection, commitLocalMove, playSoundForState, recordOutcomeIfNeeded, setLobbyHint, setSelectedMode };
