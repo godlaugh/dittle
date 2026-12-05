@@ -1,82 +1,245 @@
 // 3-step visual micro-tutorial explaining 3D rolling, classic jumping, and the 6-step parity trap.
 
 const SEEN_KEY = "dittle_tutorial_seen_v1";
+const DIE_SIZE = 36;
+
+const PIP_COORDS = {
+  1: [[50, 50, true]],
+  2: [
+    [29, 29],
+    [71, 71],
+  ],
+  3: [
+    [28, 28],
+    [50, 50],
+    [72, 72],
+  ],
+  4: [
+    [29, 29],
+    [71, 29],
+    [29, 71],
+    [71, 71],
+  ],
+  5: [
+    [28, 28],
+    [72, 28],
+    [50, 50],
+    [28, 72],
+    [72, 72],
+  ],
+  6: [
+    [30, 24],
+    [70, 24],
+    [30, 50],
+    [70, 50],
+    [30, 76],
+    [70, 76],
+  ],
+};
+
+function sharedDefs(prefix) {
+  return `
+    <defs>
+      <linearGradient id="${prefix}wood" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#e3c692"/>
+        <stop offset="100%" stop-color="#cda464"/>
+      </linearGradient>
+      <linearGradient id="${prefix}ivory" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="62%" stop-color="#f8f4ea"/>
+        <stop offset="100%" stop-color="#ebe3d3"/>
+      </linearGradient>
+      <linearGradient id="${prefix}obsidian" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#40444b"/>
+        <stop offset="58%" stop-color="#222429"/>
+        <stop offset="100%" stop-color="#141518"/>
+      </linearGradient>
+      <linearGradient id="${prefix}ivoryWin" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="100%" stop-color="#f4fbf7"/>
+      </linearGradient>
+      <linearGradient id="${prefix}ivoryLose" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#ffffff"/>
+        <stop offset="100%" stop-color="#fff5f5"/>
+      </linearGradient>
+    </defs>
+  `;
+}
+
+function renderDie(prefix, x, y, face, { tone = "W", opacity = 1 } = {}) {
+  const isDark = tone === "B";
+  const bodyFill =
+    tone === "B"
+      ? `url(#${prefix}obsidian)`
+      : tone === "win"
+        ? `url(#${prefix}ivoryWin)`
+        : tone === "lose"
+          ? `url(#${prefix}ivoryLose)`
+          : `url(#${prefix}ivory)`;
+  const stroke =
+    tone === "B"
+      ? "#14161a"
+      : tone === "win"
+        ? "#257a52"
+        : tone === "lose"
+          ? "#c4332f"
+          : "#b8a484";
+  const strokeWidth = tone === "win" || tone === "lose" ? "1.9" : "1.2";
+  const innerStroke = isDark ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.9)";
+  const dotColor = isDark ? "#f7f6f2" : "#1c1f24";
+  const accentColor = isDark ? "#ef5b4e" : "#cc3326";
+  const bevelColor = isDark ? "rgba(0,0,0,0.68)" : "rgba(255,255,255,0.88)";
+  const bevelDy = isDark ? -0.5 : 0.55;
+  const rBase = face === 1 ? 4.4 : face === 6 ? 2.95 : 3.0;
+  const scale = DIE_SIZE / 100;
+
+  const pips = (PIP_COORDS[face] || [])
+    .map(([px, py, isOne]) => {
+      const cx = (x + px * scale).toFixed(2);
+      const cy = (y + py * scale).toFixed(2);
+      const cyBevel = (y + py * scale + bevelDy).toFixed(2);
+      const fill = isOne ? accentColor : dotColor;
+      return `<circle cx="${cx}" cy="${cyBevel}" r="${rBase}" fill="${bevelColor}"/><circle cx="${cx}" cy="${cy}" r="${rBase}" fill="${fill}"/>`;
+    })
+    .join("");
+
+  const inner = `
+    <rect x="${x + 1}" y="${y + 2.5}" width="${DIE_SIZE}" height="${DIE_SIZE}" rx="7.5" fill="rgba(42,26,8,0.16)"/>
+    <rect data-tut-die="1" x="${x}" y="${y}" width="${DIE_SIZE}" height="${DIE_SIZE}" rx="7.5" fill="${bodyFill}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
+    <rect x="${x + 1.2}" y="${y + 1.2}" width="${DIE_SIZE - 2.4}" height="${DIE_SIZE - 2.4}" rx="6.4" fill="none" stroke="${innerStroke}" stroke-width="1"/>
+    ${pips}
+  `;
+
+  return opacity !== 1 ? `<g opacity="${opacity}">${inner}</g>` : inner;
+}
+
+function renderPreviewPill(cx, cy, text, tone = "normal") {
+  const w = 30;
+  const h = 20;
+  const x = cx - w / 2;
+  const y = cy - h / 2;
+  const fill = tone === "jump" ? "#356085" : "#ffffff";
+  const stroke = tone === "active" ? "#356085" : tone === "jump" ? "none" : "#c8bba4";
+  const strokeWidth = tone === "active" ? "1.3" : tone === "jump" ? "0" : "1";
+  const textFill = tone === "jump" ? "#ffffff" : tone === "active" ? "#284b6a" : "#22262c";
+  return `
+    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="5.5" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}"/>
+    <text x="${cx}" y="${cy + 4.2}" text-anchor="middle" font-size="11.5" font-weight="750" fill="${textFill}">${text}</text>
+  `;
+}
 
 const STEPS = [
   {
     title: "1. 翻滚决定朝上点数",
     body: "只能向「前 / 左 / 右」推倒一格，不能后退或斜走。选中骰子后，棋盘会按移动方向标出翻过去的新点数（如 ↑3、←2、→5），无需硬背三维空间！",
-    svg: `<svg viewBox="0 0 260 110" class="tut-illus" aria-hidden="true">
-      <rect x="24" y="25" width="60" height="60" rx="12" fill="#ffffff" stroke="#c8c2b6" stroke-width="2"/>
-      <circle cx="42" cy="43" r="4.2" fill="#22262c"/><circle cx="66" cy="43" r="4.2" fill="#22262c"/>
-      <circle cx="42" cy="55" r="4.2" fill="#22262c"/><circle cx="66" cy="55" r="4.2" fill="#22262c"/>
-      <circle cx="42" cy="67" r="4.2" fill="#22262c"/><circle cx="66" cy="67" r="4.2" fill="#22262c"/>
-      <path d="M98 55h46m0 0l-9-8m9 8l-9 8" fill="none" stroke="#3b4a59" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-      <text x="121" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#636871">右翻 90°</text>
-      <rect x="160" y="25" width="60" height="60" rx="12" fill="#f0dbb4" stroke="#356085" stroke-width="2" stroke-dasharray="5 3"/>
-      <rect x="172" y="42" width="36" height="26" rx="6" fill="#ffffff" stroke="#b9a88a" stroke-width="1"/>
-      <text x="190" y="60" text-anchor="middle" font-size="13.5" font-weight="700" fill="#22262c">→5</text>
+    svg: `<svg viewBox="0 0 320 168" class="tut-illus" aria-hidden="true">
+      ${sharedDefs("s1-")}
+      <!-- Left 3x2 Hon-Kaya mini board -->
+      <rect x="13" y="25" width="154" height="106" rx="9" fill="url(#s1-wood)" stroke="rgba(96,58,16,0.38)" stroke-width="1.2"/>
+      <rect x="18" y="30" width="144" height="96" rx="2" fill="none" stroke="rgba(38,22,6,0.52)" stroke-width="1.2"/>
+      <line x1="66" y1="30" x2="66" y2="126" stroke="rgba(42,24,6,0.34)" stroke-width="1"/>
+      <line x1="114" y1="30" x2="114" y2="126" stroke="rgba(42,24,6,0.34)" stroke-width="1"/>
+      <line x1="18" y1="78" x2="162" y2="78" stroke="rgba(42,24,6,0.34)" stroke-width="1"/>
+
+      <!-- Legal preview cells + selected cell -->
+      <rect x="66.5" y="30.5" width="47" height="47" fill="rgba(255,253,248,0.28)"/>
+      ${renderPreviewPill(90, 54, "↑3")}
+
+      <rect x="18.5" y="78.5" width="47" height="47" fill="rgba(255,253,248,0.28)"/>
+      ${renderPreviewPill(42, 102, "←2")}
+
+      <rect x="66.7" y="78.7" width="46.6" height="46.6" fill="rgba(255,252,242,0.34)" stroke="rgba(34,38,44,0.55)" stroke-width="1.4"/>
+      ${renderDie("s1-", 72, 84, 6)}
+
+      <rect x="114.7" y="78.7" width="46.6" height="46.6" fill="rgba(53,96,133,0.14)" stroke="#356085" stroke-width="1.3" stroke-dasharray="3.5 2.5"/>
+      ${renderPreviewPill(138, 102, "→5", "active")}
+
+      <!-- Curved roll arrow -->
+      <path d="M176 92 Q206 68 235 88" fill="none" stroke="#3b4a59" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M229 81l7 8-10 1" fill="none" stroke="#3b4a59" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="206" y="65" text-anchor="middle" font-size="11.5" font-weight="700" fill="#4b515a">右翻 90°</text>
+
+      <!-- Right single Hon-Kaya target cell -->
+      <rect x="239" y="57" width="58" height="58" rx="9" fill="url(#s1-wood)" stroke="rgba(96,58,16,0.38)" stroke-width="1.2"/>
+      <rect x="244" y="62" width="48" height="48" rx="2" fill="rgba(53,96,133,0.08)" stroke="rgba(38,22,6,0.52)" stroke-width="1.2"/>
+      ${renderDie("s1-", 250, 68, 5)}
+
+      <text x="90" y="150" text-anchor="middle" font-size="11" font-weight="600" fill="#636871">选中后自动标出新点数</text>
+      <text x="268" y="134" text-anchor="middle" font-size="11" font-weight="650" fill="#356085">顶面翻为 5</text>
     </svg>`,
   },
   {
     title: "2. 经典模式可借跳，点数不变",
     body: "前后左右紧挨着任何骰子（自己或对手都可以）时，可以直线飞跳到后面空位。借跳「不改变朝上点数」，而且能先翻滚一格再连续借跳！",
-    svg: `<svg viewBox="0 0 260 110" class="tut-illus" aria-hidden="true">
-      <rect x="18" y="34" width="46" height="46" rx="10" fill="#ffffff" stroke="#c8c2b6" stroke-width="2"/>
-      <text x="41" y="63" text-anchor="middle" font-size="20" font-weight="800" fill="#22262c">6</text>
-      <rect x="107" y="40" width="46" height="46" rx="10" fill="#2b2d30" stroke="#45484f" stroke-width="2"/>
-      <text x="130" y="69" text-anchor="middle" font-size="18" font-weight="800" fill="#f7f6f2">3</text>
-      <path d="M52 30 Q130 2 204 34" fill="none" stroke="#356085" stroke-width="2.4" stroke-dasharray="5 4" stroke-linecap="round"/>
-      <path d="M198 26l8 9-12 1" fill="none" stroke="#356085" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-      <rect x="194" y="34" width="48" height="48" rx="10" fill="#f0dbb4" stroke="#356085" stroke-width="2"/>
-      <rect x="200" y="46" width="36" height="24" rx="6" fill="#356085"/>
-      <text x="218" y="62.5" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">跳6</text>
+    svg: `<svg viewBox="0 0 320 168" class="tut-illus" aria-hidden="true">
+      ${sharedDefs("s2-")}
+      <!-- Centered 5x1 Hon-Kaya wooden strip -->
+      <rect x="34" y="70" width="252" height="60" rx="9" fill="url(#s2-wood)" stroke="rgba(96,58,16,0.38)" stroke-width="1.2"/>
+      <rect x="40" y="76" width="240" height="48" rx="2" fill="none" stroke="rgba(38,22,6,0.52)" stroke-width="1.2"/>
+      <line x1="88" y1="76" x2="88" y2="124" stroke="rgba(42,24,6,0.34)" stroke-width="1"/>
+      <line x1="136" y1="76" x2="136" y2="124" stroke="rgba(42,24,6,0.34)" stroke-width="1"/>
+      <line x1="184" y1="76" x2="184" y2="124" stroke="rgba(42,24,6,0.34)" stroke-width="1"/>
+      <line x1="232" y1="76" x2="232" y2="124" stroke="rgba(42,24,6,0.34)" stroke-width="1"/>
+
+      <!-- Origin (white 6, subtle ghost), Enemy bridge (black 3), Mid jump pill, Ally bridge (white 4), Landed (white 6) -->
+      <rect x="40.5" y="76.5" width="47" height="47" fill="rgba(255,253,248,0.18)"/>
+      ${renderDie("s2-", 46, 82, 6, { opacity: 0.7 })}
+      ${renderDie("s2-", 94, 82, 3, { tone: "B" })}
+
+      <rect x="136.7" y="76.7" width="46.6" height="46.6" fill="rgba(53,96,133,0.14)" stroke="rgba(53,96,133,0.52)" stroke-width="1.2"/>
+      ${renderPreviewPill(160, 100, "跳6", "jump")}
+
+      ${renderDie("s2-", 190, 82, 4)}
+
+      <rect x="232.7" y="76.7" width="46.6" height="46.6" fill="rgba(53,96,133,0.14)" stroke="rgba(53,96,133,0.52)" stroke-width="1.2"/>
+      ${renderDie("s2-", 238, 82, 6)}
+
+      <!-- Overhead jump arcs -->
+      <path d="M64 74 Q112 26 156 72" fill="none" stroke="#356085" stroke-width="2" stroke-dasharray="4 3.2" stroke-linecap="round"/>
+      <path d="M150 66l7 7-10-1" fill="none" stroke="#356085" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="112" y="36" text-anchor="middle" font-size="11" font-weight="700" fill="#356085">借敌跳</text>
+
+      <path d="M164 72 Q208 26 254 74" fill="none" stroke="#356085" stroke-width="2" stroke-dasharray="4 3.2" stroke-linecap="round"/>
+      <path d="M248 67l7 7-10-1" fill="none" stroke="#356085" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="208" y="36" text-anchor="middle" font-size="11" font-weight="700" fill="#356085">借己连跳</text>
+
+      <text x="160" y="151" text-anchor="middle" font-size="11" font-weight="600" fill="#636871">敌我骰子皆可作桥 · 借跳不改变朝上点数</text>
     </svg>`,
   },
   {
     title: "3. 避开“直线 6 步拿 1 分”陷阱",
     body: "初始朝上 6 点如果傻傻直走 6 步到对面底线，顶面刚好翻成 1 点！想拿高分记得拐弯改奇偶，或借同伴搭桥飞跳。若选「战斗对决」，则会禁跳比大小拼合击。",
-    svg: `<svg viewBox="0 0 320 138" class="tut-illus" aria-hidden="true">
-      <rect x="8" y="6" width="304" height="58" rx="10" fill="#fef6f6" stroke="#f2c6c6" stroke-width="1.2"/>
+    svg: `<svg viewBox="0 0 320 168" class="tut-illus" aria-hidden="true">
+      ${sharedDefs("s3-")}
+      <!-- Top Trap Card -->
+      <rect x="8" y="6" width="304" height="74" rx="11" fill="#fef7f7" stroke="#f2cccc" stroke-width="1.2"/>
       <text x="18" y="22" font-size="11.5" font-weight="700" fill="#c4332f">直走 6 步冲线</text>
-      <rect x="220" y="10" width="82" height="17" rx="8.5" fill="#fee2e2"/>
-      <text x="261" y="22" text-anchor="middle" font-size="10.5" font-weight="700" fill="#c4332f">终局仅 1 分</text>
+      <rect x="224" y="10" width="78" height="18" rx="9" fill="#fee2e2"/>
+      <text x="263" y="22.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#c4332f">终局仅 1 分</text>
 
-      <rect x="23" y="34" width="22" height="20" rx="5" fill="#ffffff" stroke="#e8c8c8" stroke-width="1"/>
-      <text x="34" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="#5e2a2a">6</text>
-      <path d="M49 44h10m-3-3l3 3-3 3" fill="none" stroke="#d68888" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <rect x="65" y="34" width="22" height="20" rx="5" fill="#ffffff" stroke="#e8c8c8" stroke-width="1"/>
-      <text x="76" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="#5e2a2a">3</text>
-      <path d="M91 44h10m-3-3l3 3-3 3" fill="none" stroke="#d68888" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <rect x="107" y="34" width="22" height="20" rx="5" fill="#ffffff" stroke="#e8c8c8" stroke-width="1"/>
-      <text x="118" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="#5e2a2a">1</text>
-      <path d="M133 44h10m-3-3l3 3-3 3" fill="none" stroke="#d68888" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <rect x="149" y="34" width="22" height="20" rx="5" fill="#ffffff" stroke="#e8c8c8" stroke-width="1"/>
-      <text x="160" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="#5e2a2a">4</text>
-      <path d="M175 44h10m-3-3l3 3-3 3" fill="none" stroke="#d68888" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <rect x="191" y="34" width="22" height="20" rx="5" fill="#ffffff" stroke="#e8c8c8" stroke-width="1"/>
-      <text x="202" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="#5e2a2a">6</text>
-      <path d="M217 44h10m-3-3l3 3-3 3" fill="none" stroke="#d68888" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <rect x="233" y="34" width="22" height="20" rx="5" fill="#ffffff" stroke="#e8c8c8" stroke-width="1"/>
-      <text x="244" y="48" text-anchor="middle" font-size="12" font-weight="700" fill="#5e2a2a">3</text>
-      <path d="M259 44h10m-3-3l3 3-3 3" fill="none" stroke="#d68888" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-      <rect x="275" y="34" width="22" height="20" rx="5" fill="#c4332f"/>
-      <text x="286" y="48" text-anchor="middle" font-size="12.5" font-weight="800" fill="#ffffff">1</text>
+      ${renderDie("s3-", 20, 34, 6)}
+      <text x="160" y="47" text-anchor="middle" font-size="10.8" font-weight="700" fill="#a84442">直翻：3 → 1 → 4 → 6 → 3</text>
+      <path d="M68 57H252" fill="none" stroke="#d88e8e" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M246 53l6 4-6 4" fill="none" stroke="#d88e8e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="92" cy="57" r="2" fill="#d88e8e"/>
+      <circle cx="126" cy="57" r="2" fill="#d88e8e"/>
+      <circle cx="160" cy="57" r="2" fill="#d88e8e"/>
+      <circle cx="194" cy="57" r="2" fill="#d88e8e"/>
+      <circle cx="228" cy="57" r="2" fill="#d88e8e"/>
+      ${renderDie("s3-", 264, 34, 1, { tone: "lose" })}
 
-      <rect x="8" y="72" width="304" height="58" rx="10" fill="#f3faf6" stroke="#bde0cb" stroke-width="1.2"/>
-      <text x="18" y="88" font-size="11.5" font-weight="700" fill="#257a52">拐弯 / 借跳变向</text>
-      <rect x="220" y="76" width="82" height="17" rx="8.5" fill="#dcfce7"/>
-      <text x="261" y="88" text-anchor="middle" font-size="10.5" font-weight="700" fill="#257a52">稳拿 5~6 分</text>
+      <!-- Bottom Strategy Card -->
+      <rect x="8" y="88" width="304" height="74" rx="11" fill="#f3faf6" stroke="#c0e2cd" stroke-width="1.2"/>
+      <text x="18" y="104" font-size="11.5" font-weight="700" fill="#257a52">拐弯 / 借跳变向</text>
+      <rect x="224" y="92" width="78" height="18" rx="9" fill="#dcfce7"/>
+      <text x="263" y="104.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#257a52">稳拿 5~6 分</text>
 
-      <rect x="23" y="99" width="24" height="22" rx="5" fill="#ffffff" stroke="#b6d8c3" stroke-width="1"/>
-      <text x="35" y="114" text-anchor="middle" font-size="12.5" font-weight="700" fill="#22262c">6</text>
-      <path d="M55 110 Q136 92 214 110" fill="none" stroke="#257a52" stroke-width="1.8" stroke-dasharray="4 3" stroke-linecap="round"/>
-      <path d="M208 106l6 4-6 4" fill="none" stroke="#257a52" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
-      <text x="135" y="118" text-anchor="middle" font-size="11" font-weight="600" fill="#257a52">改变旋转轴与奇偶</text>
-      <rect x="222" y="99" width="24" height="22" rx="5" fill="#257a52"/>
-      <text x="234" y="114" text-anchor="middle" font-size="12.5" font-weight="800" fill="#ffffff">5</text>
-      <rect x="256" y="99" width="24" height="22" rx="5" fill="#257a52"/>
-      <text x="268" y="114" text-anchor="middle" font-size="12.5" font-weight="800" fill="#ffffff">6</text>
+      ${renderDie("s3-", 20, 116, 6)}
+      <path d="M66 135 Q138 113 208 135" fill="none" stroke="#257a52" stroke-width="1.9" stroke-dasharray="4 3" stroke-linecap="round"/>
+      <path d="M202 129l7 6-9 2" fill="none" stroke="#257a52" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="138" y="151" text-anchor="middle" font-size="10.8" font-weight="700" fill="#257a52">拐弯改奇偶 / 借跳保点</text>
+      ${renderDie("s3-", 220, 116, 5, { tone: "win" })}
+      ${renderDie("s3-", 264, 116, 6, { tone: "win" })}
     </svg>`,
   },
 ];
@@ -110,7 +273,17 @@ export function mountTutorial(container, options = {}) {
         <span class="badge-pill">30秒上手指南</span>
         <button type="button" class="ghost-btn tut-skip">跳过</button>
       </div>
-      <div class="tut-body"></div>
+      <div class="tut-body">
+        ${STEPS.map(
+          (step, i) => `
+            <section class="tut-step${i === 0 ? "" : " is-inactive"}" data-step="${i}" aria-hidden="${i === 0 ? "false" : "true"}"${i === 0 ? "" : " inert"}>
+              <h3 class="tut-title">${step.title}</h3>
+              <div class="tut-visual">${step.svg}</div>
+              <p class="tut-text">${step.body}</p>
+            </section>
+          `
+        ).join("")}
+      </div>
       <div class="modal-footer tut-footer">
         <div class="tut-dots"></div>
         <div class="tut-actions">
@@ -121,7 +294,7 @@ export function mountTutorial(container, options = {}) {
     </div>
   `;
 
-  const bodyEl = overlay.querySelector(".tut-body");
+  const stepEls = Array.from(overlay.querySelectorAll(".tut-step"));
   const dotsEl = overlay.querySelector(".tut-dots");
   const prevBtn = overlay.querySelector(".tut-prev");
   const nextBtn = overlay.querySelector(".tut-next");
@@ -134,12 +307,12 @@ export function mountTutorial(container, options = {}) {
   }
 
   function render() {
-    const step = STEPS[stepIndex];
-    bodyEl.innerHTML = `
-      <h3 class="tut-title">${step.title}</h3>
-      <div class="tut-visual">${step.svg}</div>
-      <p class="tut-text">${step.body}</p>
-    `;
+    stepEls.forEach((elStep, i) => {
+      const active = i === stepIndex;
+      elStep.classList.toggle("is-inactive", !active);
+      elStep.setAttribute("aria-hidden", String(!active));
+      elStep.inert = !active;
+    });
     dotsEl.innerHTML = STEPS.map(
       (_, i) => `<span class="tut-dot${i === stepIndex ? " active" : ""}"></span>`
     ).join("");

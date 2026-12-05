@@ -347,9 +347,16 @@ function setActivePlayTab(tab) {
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-selected", String(active));
   }
-  el.panelOnline.classList.toggle("hidden", target !== "online");
-  el.panelAi.classList.toggle("hidden", target !== "ai");
-  el.panelPass.classList.toggle("hidden", target !== "pass");
+  const panels = [
+    [el.panelOnline, target === "online"],
+    [el.panelAi, target === "ai"],
+    [el.panelPass, target === "pass"],
+  ];
+  for (const [panel, active] of panels) {
+    panel.classList.toggle("is-inactive", !active);
+    panel.setAttribute("aria-hidden", String(!active));
+    panel.inert = !active;
+  }
   setLobbyHint("");
 }
 

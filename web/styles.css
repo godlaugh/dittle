@@ -351,12 +351,45 @@ textarea:focus-visible {
   background: var(--btn-primary);
 }
 
+.play-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 184px;
+}
+
 .play-panel {
+  grid-area: 1 / 1;
   padding: 18px 16px 16px;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 12px;
   min-width: 0;
+  height: 100%;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 150ms var(--ease-out);
+}
+
+.play-panel.is-inactive {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.play-panel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  min-width: 0;
+}
+
+.panel-sublabel {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--ink-muted);
+  text-align: center;
 }
 
 .join-row {
@@ -414,7 +447,7 @@ textarea:focus-visible {
 .offline-link-row {
   display: flex;
   justify-content: center;
-  padding-top: 2px;
+  padding-top: 0;
 }
 
 .text-link-btn {
@@ -440,8 +473,8 @@ textarea:focus-visible {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 11px 6px;
+  gap: 3px;
+  padding: 12px 6px;
   border-radius: 12px;
   background: var(--bg-subtle);
   border: 1.5px solid transparent;
@@ -470,21 +503,47 @@ textarea:focus-visible {
 }
 
 .pass-note {
+  flex: 1;
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 12px 13px;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
   border-radius: 12px;
   background: var(--bg-subtle);
-  color: var(--ink-secondary);
-  font-size: 12.5px;
-  line-height: 1.45;
 }
 
-.pass-note svg {
-  flex-shrink: 0;
-  margin-top: 1px;
+.pass-note-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  box-shadow: var(--shadow-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: var(--ink-primary);
+  flex-shrink: 0;
+}
+
+.pass-note-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.pass-note-copy strong {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ink-primary);
+  line-height: 1.3;
+}
+
+.pass-note-copy span {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-secondary);
 }
 
 /* Game Screen (Zero-Scroll Portrait Fit) */
@@ -1380,6 +1439,27 @@ textarea:focus-visible {
   color: var(--ink-secondary);
 }
 
+.tut-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tut-step {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 150ms var(--ease-out);
+}
+
+.tut-step.is-inactive {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .tut-title {
   margin: 4px 0 8px;
   font-size: 16px;
@@ -1390,12 +1470,13 @@ textarea:focus-visible {
   background: #f8f7f4;
   border: 1px solid var(--border-hairline);
   border-radius: 12px;
-  padding: 8px;
-  margin-bottom: 8px;
+  padding: 6px;
+  margin-bottom: 10px;
 }
 
 .tut-illus {
   width: 100%;
+  aspect-ratio: 320 / 168;
   height: auto;
   display: block;
 }

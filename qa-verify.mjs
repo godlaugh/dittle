@@ -55,30 +55,126 @@ async function run() {
       attachErrorCollector(p, `vp-${vp.width}x${vp.height}`, errors);
       await p.goto(BASE_URL, { waitUntil: "networkidle" });
       await assertNoOverflow(p, `Lobby ${vp.width}x${vp.height}`, false);
+
+      const measureLobby = () =>
+        p.evaluate(() => ({
+          cardHeight: document.querySelector(".play-card").getBoundingClientRect().height,
+          heroTop: document.querySelector(".lobby-hero").getBoundingClientRect().top,
+        }));
+
+      const mOnline = await measureLobby();
       if (vp.width === 390) {
         await p.screenshot({ path: path.join(SHOTS_DIR, "00-lobby.png") });
-        await p.click("#tab-ai");
-        await p.waitForSelector("#panel-ai:not(.hidden)");
+      }
+
+      await p.click("#tab-ai");
+      await p.waitForSelector("#panel-ai:not(.is-inactive)");
+      await p.waitForTimeout(180);
+      const mAi = await measureLobby();
+      if (vp.width === 390) {
         await p.screenshot({ path: path.join(SHOTS_DIR, "00b-lobby-ai.png") });
-        await p.click("#tab-pass");
-        await p.waitForSelector("#panel-pass:not(.hidden)");
+      }
+
+      await p.click("#tab-pass");
+      await p.waitForSelector("#panel-pass:not(.is-inactive)");
+      await p.waitForTimeout(180);
+      const mPass = await measureLobby();
+      if (vp.width === 390) {
         await p.screenshot({ path: path.join(SHOTS_DIR, "00c-lobby-pass.png") });
+      }
+
+      assert.ok(
+        Math.abs(mAi.cardHeight - mOnline.cardHeight) <= 0.5,
+        `Lobby ${vp.width}x${vp.height} play-card height shifted on AI tab: ${mOnline.cardHeight} -> ${mAi.cardHeight}`
+      );
+      assert.ok(
+        Math.abs(mPass.cardHeight - mOnline.cardHeight) <= 0.5,
+        `Lobby ${vp.width}x${vp.height} play-card height shifted on Pass tab: ${mOnline.cardHeight} -> ${mPass.cardHeight}`
+      );
+      assert.ok(
+        Math.abs(mAi.heroTop - mOnline.heroTop) <= 0.5,
+        `Lobby ${vp.width}x${vp.height} hero top shifted on AI tab: ${mOnline.heroTop} -> ${mAi.heroTop}`
+      );
+      assert.ok(
+        Math.abs(mPass.heroTop - mOnline.heroTop) <= 0.5,
+        `Lobby ${vp.width}x${vp.height} hero top shifted on Pass tab: ${mOnline.heroTop} -> ${mPass.heroTop}`
+      );
+
+      if (vp.width === 390) {
         await p.click("#btn-lobby-settings");
         await p.waitForSelector("#modal-settings:not(.hidden)");
         await p.screenshot({ path: path.join(SHOTS_DIR, "00d-settings.png") });
         await p.click("#btn-settings-close");
         await p.waitForSelector("#modal-settings", { state: "hidden" });
+      }
+
+      if (vp.width === 375 || vp.width === 390) {
         await p.click("#btn-lobby-help");
         await p.waitForSelector(".tutorial-card");
-        await p.screenshot({ path: path.join(SHOTS_DIR, "06-tutorial-step1.png") });
-        await p.click(".tut-next");
-        await p.screenshot({ path: path.join(SHOTS_DIR, "07-tutorial-step2.png") });
-        await p.click(".tut-next");
-        await p.screenshot({ path: path.join(SHOTS_DIR, "08-tutorial-step3.png") });
+
+        const tutMetrics = [];
+        const expectedDieCounts = [2, 4, 5];
+        for (let idx = 0; idx < 3; idx++) {
+          if (idx > 0) {
+            await p.click(".tut-next");
+          }
+          await p.waitForSelector(`.tut-step[data-step="${idx}"]:not(.is-inactive)`);
+          await p.waitForTimeout(180);
+          const m = await p.evaluate((stepIdx) => {
+            const card = document.querySelector(".tutorial-card").getBoundingClientRect();
+            const vis = document
+              .querySelector(`.tut-step[data-step="${stepIdx}"] .tut-visual`)
+              .getBoundingClientRect();
+            const dice = Array.from(
+              document.querySelectorAll(`.tut-step[data-step="${stepIdx}"] [data-tut-die]`)
+            ).map((node) => {
+              const r = node.getBoundingClientRect();
+              return { w: r.width, h: r.height };
+            });
+            return { cardHeight: card.height, visualHeight: vis.height, dice };
+          }, idx);
+          assert.equal(
+            m.dice.length,
+            expectedDieCounts[idx],
+            `Tutorial ${vp.width}x${vp.height} step ${idx + 1} expected ${expectedDieCounts[idx]} dice, got ${m.dice.length}`
+          );
+          tutMetrics.push(m);
+          if (vp.width === 390) {
+            await p.screenshot({ path: path.join(SHOTS_DIR, `0${6 + idx}-tutorial-step${idx + 1}.png`) });
+          }
+        }
+
+        const baseCardH = tutMetrics[0].cardHeight;
+        const baseVisH = tutMetrics[0].visualHeight;
+        const baseDieW = tutMetrics[0].dice[0].w;
+        const baseDieH = tutMetrics[0].dice[0].h;
+        for (let idx = 0; idx < tutMetrics.length; idx++) {
+          const m = tutMetrics[idx];
+          assert.ok(
+            Math.abs(m.cardHeight - baseCardH) <= 0.5,
+            `Tutorial ${vp.width}x${vp.height} modal height jitter at step ${idx + 1}: ${baseCardH} vs ${m.cardHeight}`
+          );
+          assert.ok(
+            Math.abs(m.visualHeight - baseVisH) <= 0.5,
+            `Tutorial ${vp.width}x${vp.height} visual box height jitter at step ${idx + 1}: ${baseVisH} vs ${m.visualHeight}`
+          );
+          for (const d of m.dice) {
+            assert.ok(
+              Math.abs(d.w - d.h) <= 0.5,
+              `Tutorial ${vp.width}x${vp.height} step ${idx + 1} die not square: ${d.w}x${d.h}`
+            );
+            assert.ok(
+              Math.abs(d.w - baseDieW) <= 0.5 && Math.abs(d.h - baseDieH) <= 0.5,
+              `Tutorial ${vp.width}x${vp.height} step ${idx + 1} die size mismatch: expected ${baseDieW}x${baseDieH}, got ${d.w}x${d.h}`
+            );
+          }
+        }
+
         await p.click(".tut-skip");
         await p.waitForSelector(".tutorial-card", { state: "detached" });
         await p.waitForSelector("#help-new-dot", { state: "hidden" });
       }
+
       await p.click("#tab-pass");
       await p.click("#btn-pass-play");
       await p.waitForSelector("#view-game:not(.hidden)");

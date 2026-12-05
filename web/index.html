@@ -56,56 +56,68 @@
           <button type="button" id="tab-pass" class="play-tab" role="tab" aria-selected="false" data-play-tab="pass">同屏</button>
         </div>
 
-        <div id="panel-online" class="play-panel" role="tabpanel" aria-labelledby="tab-online">
-          <button type="button" id="btn-create-room" class="primary-btn full-btn">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 21h2M21 14v2"/></svg>
-            <span>创建房间（二维码与 4 位码）</span>
-          </button>
-          <div class="join-row">
-            <input
-              type="text"
-              id="input-room-code"
-              class="code-input"
-              inputmode="numeric"
-              pattern="[0-9]*"
-              maxlength="4"
-              placeholder="输入 4 位房号"
-              aria-label="输入 4 位房号"
-            />
-            <button type="button" id="btn-join-room" class="secondary-btn join-btn">加入</button>
+        <div class="play-panels">
+          <div id="panel-online" class="play-panel" role="tabpanel" aria-labelledby="tab-online" aria-hidden="false">
+            <div class="play-panel-stack">
+              <button type="button" id="btn-create-room" class="primary-btn full-btn">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 21h2M21 14v2"/></svg>
+                <span>创建房间（二维码与 4 位码）</span>
+              </button>
+              <div class="join-row">
+                <input
+                  type="text"
+                  id="input-room-code"
+                  class="code-input"
+                  inputmode="numeric"
+                  pattern="[0-9]*"
+                  maxlength="4"
+                  placeholder="输入 4 位房号"
+                  aria-label="输入 4 位房号"
+                />
+                <button type="button" id="btn-join-room" class="secondary-btn join-btn">加入</button>
+              </div>
+              <p id="lobby-status-msg" class="hint-text" role="status"></p>
+            </div>
+            <div class="offline-link-row">
+              <button type="button" id="btn-offline-qr" class="text-link-btn">
+                无网络？纯断网双机互扫 ›
+              </button>
+            </div>
           </div>
-          <p id="lobby-status-msg" class="hint-text" role="status"></p>
-          <div class="offline-link-row">
-            <button type="button" id="btn-offline-qr" class="text-link-btn">
-              无网络？纯断网双机互扫 ›
-            </button>
-          </div>
-        </div>
 
-        <div id="panel-ai" class="play-panel hidden" role="tabpanel" aria-labelledby="tab-ai">
-          <div class="ai-diff-grid" role="radiogroup" aria-label="AI 难度">
-            <button type="button" id="btn-ai-easy" class="diff-btn" data-ai="easy" aria-checked="false">
-              <strong>入门</strong>
-              <span>轻松上手</span>
-            </button>
-            <button type="button" id="btn-ai-medium" class="diff-btn active" data-ai="medium" aria-checked="true">
-              <strong>进阶</strong>
-              <span>有来有回</span>
-            </button>
-            <button type="button" id="btn-ai-hard" class="diff-btn" data-ai="hard" aria-checked="false">
-              <strong>大师</strong>
-              <span>深算博弈</span>
-            </button>
+          <div id="panel-ai" class="play-panel is-inactive" role="tabpanel" aria-labelledby="tab-ai" aria-hidden="true" inert>
+            <div class="play-panel-stack">
+              <p class="panel-sublabel">选择对手难度</p>
+              <div class="ai-diff-grid" role="radiogroup" aria-label="AI 难度">
+                <button type="button" id="btn-ai-easy" class="diff-btn" data-ai="easy" aria-checked="false">
+                  <strong>入门</strong>
+                  <span>轻松上手</span>
+                </button>
+                <button type="button" id="btn-ai-medium" class="diff-btn active" data-ai="medium" aria-checked="true">
+                  <strong>进阶</strong>
+                  <span>有来有回</span>
+                </button>
+                <button type="button" id="btn-ai-hard" class="diff-btn" data-ai="hard" aria-checked="false">
+                  <strong>大师</strong>
+                  <span>深算博弈</span>
+                </button>
+              </div>
+            </div>
+            <button type="button" id="btn-start-ai" class="primary-btn full-btn">开始人机对局</button>
           </div>
-          <button type="button" id="btn-start-ai" class="primary-btn full-btn">开始人机对局</button>
-        </div>
 
-        <div id="panel-pass" class="play-panel hidden" role="tabpanel" aria-labelledby="tab-pass">
-          <div class="pass-note">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18"/></svg>
-            <span>将手机平放桌面，对手信息栏自动倒转 180°，两人面对面轮流操作。</span>
+          <div id="panel-pass" class="play-panel is-inactive" role="tabpanel" aria-labelledby="tab-pass" aria-hidden="true" inert>
+            <div class="pass-note">
+              <span class="pass-note-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18"/></svg>
+              </span>
+              <div class="pass-note-copy">
+                <strong>面对面同屏轮流下</strong>
+                <span>将手机平放桌面，对手信息栏自动倒转 180°，零网络即开即玩。</span>
+              </div>
+            </div>
+            <button type="button" id="btn-pass-play" class="primary-btn full-btn">开始面对面对局</button>
           </div>
-          <button type="button" id="btn-pass-play" class="primary-btn full-btn">开始面对面对局</button>
         </div>
       </section>
     </main>
