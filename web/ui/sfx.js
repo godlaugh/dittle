@@ -3,6 +3,7 @@
 const STORAGE_KEY = "dittle_muted";
 let audioCtx = null;
 let noiseBuffer = null;
+let userGestureUnlocked = false;
 let muted = (() => {
   try {
     return localStorage.getItem(STORAGE_KEY) === "1";
@@ -33,11 +34,11 @@ function ensureContext() {
 }
 
 function vibrate(pattern) {
-  if (muted) return;
+  if (muted || !userGestureUnlocked) return;
   try {
-    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-      navigator.vibrate(pattern);
-    }
+    if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+    navigator.vibrate(pattern);
   } catch {
     // Ignore on unsupported browsers
   }
@@ -83,6 +84,7 @@ function playWoodKnock({ freq = 230, endFreq = 120, duration = 0.07, gainPeak = 
 }
 
 export function unlockAudio() {
+  userGestureUnlocked = true;
   if (!muted) ensureContext();
 }
 

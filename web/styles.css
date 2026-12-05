@@ -19,7 +19,7 @@
   --shadow-card: 0 8px 24px rgba(56, 33, 18, 0.1);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
-  --board-size: min(92vw, 48dvh, 448px);
+  --board-size: min(92vw, 54dvh, 456px);
   --cell-size: calc(var(--board-size) / 7);
   --die-size: calc(var(--cell-size) * 0.72);
   --die-half: calc(var(--die-size) / 2);
@@ -733,8 +733,12 @@ button:disabled {
   transition: transform 220ms var(--ease-out);
 }
 
-.die-slot.selected .die-cube {
-  filter: drop-shadow(0 0 6px rgba(188, 72, 27, 0.65));
+.die-slot.selected .die-face {
+  box-shadow: inset 0 0 0 2px rgba(196, 74, 24, 0.85);
+}
+
+.die-slot.selected .die-shadow {
+  background: rgba(181, 69, 29, 0.45);
 }
 
 .die-slot.on-goal .die-face {
@@ -745,7 +749,7 @@ button:disabled {
   position: absolute;
   inset: 0;
   border-radius: 6px;
-  backface-visibility: visible;
+  backface-visibility: hidden;
   display: flex;
   align-items: center;
   justify-content: center;

@@ -1,0 +1,189 @@
+import fs from "node:fs";
+import path from "node:path";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+
+const BASE_URL = "http://127.0.0.1:18140";
+const CHROMIUM_EXEC = "/home/admin/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome";
+const SHOTS_DIR = "/home/admin/aistudio/dittle/qa-shots";
+
+fs.mkdirSync(SHOTS_DIR, { recursive: true });
+
+function attachErrorCollector(page, label, errors) {
+  page.on("pageerror", (err) => errors.push(`${label} pageerror: ${err.message}`));
+  page.on("console", (msg) => {
+    if (msg.type() === "error") {
+      errors.push(`${label} console.error: ${msg.text()}`);
+    }
+  });
+}
+
+async function assertNoOverflow(page, label, checkVerticalFit = false) {
+  const dims = await page.evaluate(() => ({
+    sw: document.documentElement.scrollWidth,
+    cw: document.documentElement.clientWidth,
+    sh: document.documentElement.scrollHeight,
+    ch: document.documentElement.clientHeight,
+  }));
+  assert.ok(dims.sw <= dims.cw, `${label} horizontal overflow: scrollWidth=${dims.sw} > clientWidth=${dims.cw}`);
+  if (checkVerticalFit) {
+    assert.ok(dims.sh <= dims.ch + 2, `${label} vertical scroll overflow: scrollHeight=${dims.sh} > clientHeight=${dims.ch}`);
+  }
+}
+
+async function run() {
+  const browser = await chromium.launch({
+    executablePath: CHROMIUM_EXEC,
+    headless: true,
+    args: ["--no-sandbox", "--disable-setuid-sandbox"],
+  });
+
+  const errors = [];
+
+  try {
+    // 1) Viewport layout audit (375x667, 390x844, 1440x900)
+    for (const vp of [
+      { width: 375, height: 667, portraitFit: true },
+      { width: 390, height: 844, portraitFit: true },
+      { width: 1440, height: 900, portraitFit: false },
+    ]) {
+      const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
+      const p = await ctx.newPage();
+      attachErrorCollector(p, `vp-${vp.width}x${vp.height}`, errors);
+      await p.goto(BASE_URL, { waitUntil: "networkidle" });
+      await assertNoOverflow(p, `Lobby ${vp.width}x${vp.height}`, false);
+      await p.click("#btn-pass-play");
+      await p.waitForSelector("#view-game:not(.hidden)");
+      await assertNoOverflow(p, `Game ${vp.width}x${vp.height}`, vp.portraitFit);
+      await ctx.close();
+    }
+
+    // 2) Dual-Phone Live Multiplayer E2E (390x844 Host & Guest)
+    const hostCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const guestCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const hostPage = await hostCtx.newPage();
+    const guestPage = await guestCtx.newPage();
+    attachErrorCollector(hostPage, "Host", errors);
+    attachErrorCollector(guestPage, "Guest", errors);
+
+    await hostPage.goto(BASE_URL, { waitUntil: "networkidle" });
+    await hostPage.click("#btn-create-room");
+    await hostPage.waitForSelector("#modal-qr:not(.hidden)");
+
+    const roomCode = (await hostPage.textContent("#qr-room-code")).trim();
+    assert.match(roomCode, /^\d{4}$/, `Invalid 4-digit room code: ${roomCode}`);
+
+    const qrBox = await hostPage.locator("#qr-svg-box svg").boundingBox();
+    assert.ok(qrBox && qrBox.width > 100 && qrBox.height > 100, "QR SVG missing or too small");
+    await hostPage.screenshot({ path: path.join(SHOTS_DIR, "01-lobby-qr.png") });
+
+    // Guest joins by QR link
+    await guestPage.goto(`${BASE_URL}/?room=${roomCode}`, { waitUntil: "networkidle" });
+    await guestPage.waitForFunction(() => {
+      const txt = document.querySelector("#lbl-net-text")?.textContent?.trim();
+      return txt === "内网直连" || txt === "稳定中继";
+    });
+    await hostPage.waitForFunction(() => {
+      const txt = document.querySelector("#lbl-net-text")?.textContent?.trim();
+      return txt === "内网直连" || txt === "稳定中继";
+    });
+
+    // Host closes QR modal and makes opening move (6,3)->(5,3)
+    await hostPage.click("#btn-qr-go");
+    await hostPage.waitForSelector("#modal-qr", { state: "hidden" });
+    await hostPage.click('.board-cell[data-dr="6"][data-dc="3"]');
+    await hostPage.waitForSelector('.move-target[data-dr="5"][data-dc="3"]');
+    const hostBadge = (await hostPage.textContent('.move-target[data-dr="5"][data-dc="3"] .preview-badge')).trim();
+    assert.equal(hostBadge, "→3", `Expected preview badge →3, got ${hostBadge}`);
+    await hostPage.screenshot({ path: path.join(SHOTS_DIR, "02-host-classic-preview.png") });
+
+    await hostPage.click('.move-target[data-dr="5"][data-dc="3"]');
+    await hostPage.waitForSelector('.die-slot[data-r="5"][data-c="3"]');
+
+    // Guest receives mirrored move & plays Black bottom-center die (display 6,3 -> canonical 0,3 -> 1,3)
+    await guestPage.waitForSelector('.die-slot[data-r="5"][data-c="3"]');
+    await guestPage.waitForSelector('#turn-badge-self:not(.hidden)');
+    await guestPage.click('.board-cell[data-dr="6"][data-dc="3"]');
+    await guestPage.waitForSelector('.move-target[data-dr="5"][data-dc="3"]');
+    await guestPage.click('.move-target[data-dr="5"][data-dc="3"]');
+
+    // Host receives Guest move & gets turn back
+    await hostPage.waitForSelector('.die-slot[data-r="1"][data-c="3"]');
+    await hostPage.waitForSelector('#turn-badge-self:not(.hidden)');
+
+    // Guest sends Emote -> Host displays it
+    await guestPage.click("#btn-emote-open");
+    await guestPage.click('[data-emote="spark"]');
+    await hostPage.waitForSelector("#emote-opp:not(.hidden)");
+    const oppEmoteText = (await hostPage.textContent("#emote-opp")).trim();
+    assert.ok(oppEmoteText.includes("妙啊"), `Host should display 妙啊 emote, got ${oppEmoteText}`);
+
+    // Guest reloads page and restores live room snapshot (seq=2)
+    await guestPage.reload({ waitUntil: "networkidle" });
+    await guestPage.waitForSelector("#view-game:not(.hidden)");
+    await guestPage.waitForSelector('.die-slot[data-r="5"][data-c="3"]');
+    await guestPage.waitForSelector('.die-slot[data-r="1"][data-c="3"]');
+    await guestPage.waitForSelector('#turn-badge-opp:not(.hidden)');
+
+    // Host requests Undo -> Guest approves -> Black returns to (0,3)
+    await hostPage.click("#btn-undo");
+    await guestPage.waitForSelector("#modal-prompt:not(.hidden)");
+    await guestPage.click('#prompt-actions button.primary-btn');
+    await guestPage.waitForSelector('.die-slot[data-r="0"][data-c="3"]');
+    await hostPage.waitForSelector('.die-slot[data-r="0"][data-c="3"]');
+    await guestPage.waitForSelector('#turn-badge-self:not(.hidden)');
+
+    await hostCtx.close();
+    await guestCtx.close();
+
+    // 3) Battle Mode vs Medium AI (390x844)
+    const aiCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const aiPage = await aiCtx.newPage();
+    attachErrorCollector(aiPage, "BattleAI", errors);
+    await aiPage.goto(BASE_URL, { waitUntil: "networkidle" });
+    await aiPage.click("#mode-battle");
+    await aiPage.click("#btn-ai-medium");
+    await aiPage.click('.board-cell[data-dr="6"][data-dc="3"]');
+    await aiPage.click('.move-target[data-dr="5"][data-dc="3"]');
+    await aiPage.waitForFunction(() => document.querySelectorAll('.die-slot[data-r="1"]').length > 0);
+    await aiPage.waitForSelector('#turn-badge-self:not(.hidden)');
+    await aiPage.click('.board-cell[data-dr="5"][data-dc="3"]');
+    await aiPage.screenshot({ path: path.join(SHOTS_DIR, "03-battle-board.png") });
+    await aiCtx.close();
+
+    // 4) Pass-and-Play on Desktop 1440x900
+    const deskCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const deskPage = await deskCtx.newPage();
+    attachErrorCollector(deskPage, "Desktop", errors);
+    await deskPage.goto(BASE_URL, { waitUntil: "networkidle" });
+    await deskPage.click("#btn-pass-play");
+    await assertNoOverflow(deskPage, "Desktop PassPlay 1440x900", false);
+
+    const oppTransform = await deskPage.evaluate(() => {
+      const strip = document.getElementById("strip-opponent");
+      return getComputedStyle(strip).transform;
+    });
+    assert.ok(oppTransform && oppTransform !== "none", `Expected rotated-180 opponent strip transform, got ${oppTransform}`);
+
+    await deskPage.click('.board-cell[data-dr="6"][data-dc="3"]');
+    await deskPage.click('.move-target[data-dr="5"][data-dc="3"]');
+    await deskPage.click('.board-cell[data-dr="0"][data-dc="3"]');
+    await deskPage.click('.move-target[data-dr="1"][data-dc="3"]');
+    await deskPage.waitForTimeout(260);
+    await deskPage.screenshot({ path: path.join(SHOTS_DIR, "04-passplay-desktop.png") });
+    await deskCtx.close();
+
+    assert.equal(errors.length, 0, `Errors detected during QA:\n${errors.join("\n")}`);
+    console.log("ALL E2E CHECKS PASSED WITH 0 ERRORS AND 0 OVERFLOWS");
+  } finally {
+    await browser.close();
+  }
+}
+
+run().catch((err) => {
+  console.error("QA VERIFICATION FAILED:", err);
+  process.exit(1);
+});
