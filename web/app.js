@@ -1,0 +1,723 @@
+// Dittle · 骰子对决 frontend coordinator (Local Pass-and-Play, 3-Tier AI, and Online Session Hooks).
+import { chooseAIMove } from "./engine/ai.js";
+import { getFaces, mirrorDie } from "./engine/dieMath.js";
+import {
+  MODES,
+  applyMove,
+  applyPieSwap,
+  canPieSwap,
+  createInitialState,
+  getLegalMoves,
+  undoLastMove,
+} from "./engine/rules.js";
+import { createBoard3D } from "./ui/board3d.js";
+import { renderQrSvg } from "./ui/qr.js";
+import * as sfx from "./ui/sfx.js";
+import { markTutorialSeen, mountTutorial, shouldAutoShowTutorial } from "./ui/tutorial.js";
+
+const STATS_KEY = "dittle_stats_v1";
+
+const EMOTES = [
+  {
+    id: "spark",
+    label: "妙啊",
+    svg: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>`,
+  },
+  {
+    id: "think",
+    label: "我想想",
+    svg: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.8-2.5 2-2.5 3.5"/><circle cx="12" cy="16.8" r=".7" fill="currentColor"/></svg>`,
+  },
+  {
+    id: "oops",
+    label: "失算了",
+    svg: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 16s1.5-2 4-2 4 2 4 2"/><path d="M9 9h.01M15 9h.01"/></svg>`,
+  },
+  {
+    id: "alert",
+    label: "好险",
+    svg: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>`,
+  },
+  {
+    id: "bow",
+    label: "承让",
+    svg: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg>`,
+  },
+  {
+    id: "again",
+    label: "再来",
+    svg: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>`,
+  },
+];
+
+function loadStats() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STATS_KEY) || "{}");
+    return {
+      wins: Number(raw.wins) || 0,
+      losses: Number(raw.losses) || 0,
+      draws: Number(raw.draws) || 0,
+    };
+  } catch {
+    return { wins: 0, losses: 0, draws: 0 };
+  }
+}
+
+function saveStats(stats) {
+  try {
+    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+const el = {
+  viewLobby: document.getElementById("view-lobby"),
+  viewGame: document.getElementById("view-game"),
+  modeClassic: document.getElementById("mode-classic"),
+  modeBattle: document.getElementById("mode-battle"),
+  pieRow: document.getElementById("pie-option-row"),
+  chkPie: document.getElementById("chk-pie-rule"),
+  btnCreateRoom: document.getElementById("btn-create-room"),
+  inputRoomCode: document.getElementById("input-room-code"),
+  btnJoinRoom: document.getElementById("btn-join-room"),
+  lobbyStatusMsg: document.getElementById("lobby-status-msg"),
+  btnPassPlay: document.getElementById("btn-pass-play"),
+  aiButtons: Array.from(document.querySelectorAll("[data-ai]")),
+  btnOpenTutorial: document.getElementById("btn-open-tutorial"),
+  btnLobbyHelp: document.getElementById("btn-lobby-help"),
+  btnGameHelp: document.getElementById("btn-game-help"),
+  statsSummary: document.getElementById("stats-summary"),
+
+  btnHome: document.getElementById("btn-home"),
+  btnRoomPill: document.getElementById("btn-room-pill"),
+  lblModeTag: document.getElementById("lbl-mode-tag"),
+  lblRoomTag: document.getElementById("lbl-room-tag"),
+  netPill: document.getElementById("net-pill"),
+  lblNetText: document.getElementById("lbl-net-text"),
+  btnTogglePreview: document.getElementById("btn-toggle-preview"),
+  btnToggleSound: document.getElementById("btn-toggle-sound"),
+  iconSoundOn: document.getElementById("icon-sound-on"),
+  iconSoundOff: document.getElementById("icon-sound-off"),
+
+  stripOpp: document.getElementById("strip-opponent"),
+  dotOppSide: document.getElementById("dot-opp-side"),
+  lblOppName: document.getElementById("lbl-opp-name"),
+  turnBadgeOpp: document.getElementById("turn-badge-opp"),
+  lblOppScore: document.getElementById("lbl-opp-score"),
+  emoteOpp: document.getElementById("emote-opp"),
+
+  boardMount: document.getElementById("board-mount"),
+
+  stripSelf: document.getElementById("strip-self"),
+  dotSelfSide: document.getElementById("dot-self-side"),
+  lblSelfName: document.getElementById("lbl-self-name"),
+  turnBadgeSelf: document.getElementById("turn-badge-self"),
+  lblSelfScore: document.getElementById("lbl-self-score"),
+  btnPieSwap: document.getElementById("btn-pie-swap"),
+  dieInspector: document.getElementById("die-inspector"),
+  emoteSelf: document.getElementById("emote-self"),
+
+  btnUndo: document.getElementById("btn-undo"),
+  btnEmoteOpen: document.getElementById("btn-emote-open"),
+  emoteTray: document.getElementById("emote-tray"),
+  btnRestart: document.getElementById("btn-restart"),
+
+  modalQr: document.getElementById("modal-qr"),
+  btnQrClose: document.getElementById("btn-qr-close"),
+  btnQrGo: document.getElementById("btn-qr-go"),
+  btnCopyLink: document.getElementById("btn-copy-link"),
+  qrRoomCode: document.getElementById("qr-room-code"),
+  qrSvgBox: document.getElementById("qr-svg-box"),
+  qrPeerStatus: document.getElementById("qr-peer-status"),
+
+  modalPrompt: document.getElementById("modal-prompt"),
+  promptTitle: document.getElementById("prompt-title"),
+  promptBody: document.getElementById("prompt-body"),
+  promptActions: document.getElementById("prompt-actions"),
+
+  modalGameover: document.getElementById("modal-gameover"),
+  gameoverTitle: document.getElementById("gameover-title"),
+  gameoverDetail: document.getElementById("gameover-detail"),
+  btnGameoverLobby: document.getElementById("btn-gameover-lobby"),
+  btnGameoverRematch: document.getElementById("btn-gameover-rematch"),
+
+  tutorialMount: document.getElementById("tutorial-mount"),
+};
+
+const session = {
+  selectedMode: MODES.CLASSIC,
+  pieRule: false,
+  playType: "ai", // "ai" | "pass" | "online"
+  aiDifficulty: "medium",
+  perspective: "W", // "W" | "B"
+  mySide: "W", // in pass-and-play, always current turn; in AI, "W"; in online, role === "host" ? "W" : "B"
+  roomCode: null,
+  role: null,
+  roomClient: null,
+  peerConnected: false,
+  gameState: createInitialState(MODES.CLASSIC),
+  selectedCoord: null,
+  legalMoves: [],
+  showPreview: true,
+  aiThinking: false,
+  statsRecordedForSeq: -1,
+};
+
+let aiTimer = null;
+const emoteTimers = { self: null, opp: null };
+
+const board = createBoard3D(el.boardMount, {
+  onCellTap: handleCellTap,
+  onMoveTap: handleMoveTap,
+});
+
+function refreshSoundButton() {
+  const m = sfx.isMuted();
+  el.iconSoundOn.classList.toggle("hidden", m);
+  el.iconSoundOff.classList.toggle("hidden", !m);
+}
+
+function refreshStatsLabel() {
+  const st = loadStats();
+  el.statsSummary.textContent = `战绩：${st.wins} 胜 · ${st.losses} 负${
+    st.draws ? ` · ${st.draws} 平` : ""
+  }`;
+}
+
+function setLobbyHint(msg) {
+  el.lobbyStatusMsg.textContent = msg || "";
+}
+
+function setSelectedMode(mode) {
+  session.selectedMode = mode === MODES.BATTLE ? MODES.BATTLE : MODES.CLASSIC;
+  const isBattle = session.selectedMode === MODES.BATTLE;
+  el.modeClassic.classList.toggle("active", !isBattle);
+  el.modeClassic.setAttribute("aria-checked", String(!isBattle));
+  el.modeBattle.classList.toggle("active", isBattle);
+  el.modeBattle.setAttribute("aria-checked", String(isBattle));
+  el.pieRow.classList.toggle("hidden", !isBattle);
+}
+
+function showEmote(targetSide, emoteId) {
+  const item = EMOTES.find((x) => x.id === emoteId) || EMOTES[0];
+  const isSelf = targetSide === session.perspective;
+  const box = isSelf ? el.emoteSelf : el.emoteOpp;
+  const key = isSelf ? "self" : "opp";
+  box.innerHTML = `${item.svg} <span>${item.label}</span>`;
+  box.classList.remove("hidden");
+  clearTimeout(emoteTimers[key]);
+  emoteTimers[key] = setTimeout(() => box.classList.add("hidden"), 2300);
+  sfx.playEmote();
+}
+
+function showPrompt(title, body, actions) {
+  el.promptTitle.textContent = title;
+  el.promptBody.textContent = body;
+  el.promptActions.innerHTML = "";
+  for (const act of actions) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = act.primary ? "primary-btn" : "secondary-btn";
+    btn.textContent = act.label;
+    btn.addEventListener("click", () => {
+      el.modalPrompt.classList.add("hidden");
+      act.onClick?.();
+    });
+    el.promptActions.appendChild(btn);
+  }
+  el.modalPrompt.classList.remove("hidden");
+}
+
+function clearSelection() {
+  session.selectedCoord = null;
+  session.legalMoves = [];
+}
+
+function canLocalAct() {
+  const st = session.gameState;
+  if (st.winner || session.aiThinking) return false;
+  if (session.playType === "pass") return true;
+  if (session.playType === "ai") return st.turn === "W";
+  if (session.playType === "online") return st.turn === session.mySide;
+  return false;
+}
+
+function handleCellTap(r, c) {
+  sfx.unlockAudio();
+  if (!canLocalAct()) return;
+  const st = session.gameState;
+  const cell = st.board[r][c];
+  if (!cell || cell.owner !== st.turn) {
+    if (session.selectedCoord) {
+      clearSelection();
+      renderGame();
+    }
+    return;
+  }
+  if (
+    session.selectedCoord &&
+    session.selectedCoord[0] === r &&
+    session.selectedCoord[1] === c
+  ) {
+    clearSelection();
+    renderGame();
+    return;
+  }
+  session.selectedCoord = [r, c];
+  session.legalMoves = getLegalMoves(st, r, c);
+  sfx.playSelect();
+  renderGame();
+}
+
+function handleMoveTap(move) {
+  sfx.unlockAudio();
+  if (!canLocalAct()) return;
+  clearSelection();
+
+  if (session.playType === "online" && session.role === "guest") {
+    // Guest sends intent to Host authority (handled once roomClient is wired)
+    session.roomClient?.send({
+      type: "MOVE_INTENT",
+      seq: session.gameState.seq,
+      from: move.from,
+      to: move.to,
+      steps: move.steps,
+    });
+    return;
+  }
+
+  commitLocalMove(move);
+}
+
+function playSoundForState(st) {
+  if (st.winner) {
+    sfx.playWin();
+    return;
+  }
+  const lm = st.lastMove;
+  if (!lm) return;
+  if (lm.combat && (lm.combat.captures.length || lm.combat.selfLost)) {
+    sfx.playCapture();
+  } else if (lm.kind === "jump" || lm.kind === "tilt-jump") {
+    const jumps = (lm.steps || []).filter((s) => s.type === "jump").length;
+    sfx.playJump(jumps);
+  } else {
+    sfx.playRoll();
+  }
+}
+
+function recordOutcomeIfNeeded(st) {
+  if (!st.winner || session.statsRecordedForSeq === st.seq) return;
+  session.statsRecordedForSeq = st.seq;
+  if (session.playType === "pass") return;
+  const stats = loadStats();
+  if (st.winner === "DRAW") stats.draws++;
+  else if (st.winner === session.mySide) stats.wins++;
+  else stats.losses++;
+  saveStats(stats);
+  refreshStatsLabel();
+}
+
+function commitLocalMove(move) {
+  const next = applyMove(session.gameState, move);
+  session.gameState = next;
+  playSoundForState(next);
+  renderGame();
+
+  if (session.playType === "online" && session.role === "host") {
+    // Will broadcast MOVE_COMMIT via roomClient in Milestone 4
+    session.onHostStateAdvance?.(next);
+  }
+
+  if (next.winner) {
+    recordOutcomeIfNeeded(next);
+    showGameOverModal(next);
+    return;
+  }
+
+  maybeTriggerAI();
+}
+
+function maybeTriggerAI() {
+  if (session.playType !== "ai") return;
+  const st = session.gameState;
+  if (st.winner || st.turn !== "B") return;
+  session.aiThinking = true;
+  renderGame();
+  clearTimeout(aiTimer);
+  aiTimer = setTimeout(() => {
+    session.aiThinking = false;
+    if (session.playType !== "ai" || session.gameState.winner || session.gameState.turn !== "B") {
+      renderGame();
+      return;
+    }
+    const aiMove = chooseAIMove(session.gameState, session.aiDifficulty);
+    if (aiMove) {
+      commitLocalMove(aiMove);
+    } else {
+      renderGame();
+    }
+  }, 240);
+}
+
+function renderInspector() {
+  const st = session.gameState;
+  if (!session.selectedCoord) {
+    el.dieInspector.innerHTML = `<span class="insp-empty">点选己方骰子预览六面</span>`;
+    return;
+  }
+  const [r, c] = session.selectedCoord;
+  const cell = st.board[r][c];
+  if (!cell) {
+    el.dieInspector.innerHTML = `<span class="insp-empty">点选己方骰子预览六面</span>`;
+    return;
+  }
+  const viewDie = session.perspective === "B" ? mirrorDie(cell.die) : cell.die;
+  const f = getFaces(viewDie);
+  el.dieInspector.innerHTML = `
+    <div class="insp-cross" title="上方为前，下方为朝自己侧">
+      <span class="insp-cell n">${f.north}</span>
+      <span class="insp-cell w">${f.west}</span>
+      <span class="insp-cell top">${f.top}</span>
+      <span class="insp-cell e">${f.east}</span>
+      <span class="insp-cell s">${f.south}</span>
+    </div>
+  `;
+}
+
+function scoreLabel(st, side) {
+  if (st.mode === MODES.CLASSIC) {
+    return `过线 ${st.scores[side]} 分`;
+  }
+  return `余 ${st.counts[side]} 骰`;
+}
+
+function renderGame() {
+  const st = session.gameState;
+  const bottomSide = session.perspective;
+  const topSide = bottomSide === "W" ? "B" : "W";
+
+  el.lblModeTag.textContent = st.mode === MODES.BATTLE ? "战斗" : "经典";
+  if (session.roomCode) {
+    el.lblRoomTag.textContent = `房 #${session.roomCode}`;
+    el.lblRoomTag.classList.remove("hidden");
+  } else {
+    el.lblRoomTag.classList.add("hidden");
+  }
+
+  // Player strip labels & colors
+  el.dotSelfSide.className = `side-chip ${bottomSide === "W" ? "white" : "black"}`;
+  el.dotOppSide.className = `side-chip ${topSide === "W" ? "white" : "black"}`;
+
+  if (session.playType === "pass") {
+    el.lblSelfName.textContent = "白方";
+    el.lblOppName.textContent = "黑方";
+    el.stripOpp.classList.add("rotated-180");
+  } else if (session.playType === "ai") {
+    const diffNames = { easy: "入门 AI", medium: "进阶 AI", hard: "大师 AI" };
+    el.lblSelfName.textContent = "我方（白）";
+    el.lblOppName.textContent = diffNames[session.aiDifficulty] || "AI";
+    el.stripOpp.classList.remove("rotated-180");
+  } else {
+    el.lblSelfName.textContent = bottomSide === "W" ? "房主（白）" : "客机（黑）";
+    el.lblOppName.textContent = topSide === "W" ? "对手（白）" : "对手（黑）";
+    el.stripOpp.classList.remove("rotated-180");
+  }
+
+  el.lblSelfScore.textContent = scoreLabel(st, bottomSide);
+  el.lblOppScore.textContent = scoreLabel(st, topSide);
+
+  const selfTurn = !st.winner && st.turn === bottomSide;
+  const oppTurn = !st.winner && st.turn === topSide;
+  el.turnBadgeSelf.classList.toggle("hidden", !selfTurn);
+  el.turnBadgeSelf.textContent = session.playType === "pass" ? "白方回合" : "你的回合";
+  el.turnBadgeOpp.classList.toggle("hidden", !oppTurn);
+  el.turnBadgeOpp.textContent =
+    session.playType === "pass"
+      ? "黑方回合"
+      : session.aiThinking
+      ? "思考中…"
+      : "对手回合";
+
+  const allowPie = canPieSwap(st) && (session.playType === "pass" || st.turn === session.mySide);
+  el.btnPieSwap.classList.toggle("hidden", !allowPie);
+
+  el.btnUndo.disabled =
+    session.aiThinking ||
+    (session.playType === "online" ? st.seq === 0 : !st.history || st.history.length === 0);
+
+  renderInspector();
+  board.render({
+    state: st,
+    perspective: session.perspective,
+    selectedCoord: session.selectedCoord,
+    legalMoves: session.legalMoves,
+    showPreview: session.showPreview,
+  });
+}
+
+function showGameOverModal(st) {
+  let title = "平局";
+  if (st.winner === "W") title = "白方获胜";
+  else if (st.winner === "B") title = "黑方获胜";
+
+  let detail = "";
+  if (st.mode === MODES.CLASSIC) {
+    detail = `终局过线总分：白方 ${st.scores.W} 分 vs 黑方 ${st.scores.B} 分`;
+  } else {
+    const reasonMap = {
+      breakthrough: "率先攻入对方底线！",
+      elimination: "全歼对方所有骰子！",
+      "mutual-elimination": "双方同归于尽，平分秋色。",
+      stalemate: "对手无合法步可走！",
+    };
+    detail = reasonMap[st.winReason] || "对局结束";
+  }
+
+  el.gameoverTitle.textContent = title;
+  el.gameoverDetail.textContent = detail;
+  el.modalGameover.classList.remove("hidden");
+}
+
+function enterGameView() {
+  el.modalGameover.classList.add("hidden");
+  el.viewLobby.classList.add("hidden");
+  el.viewGame.classList.remove("hidden");
+  renderGame();
+}
+
+function leaveToLobby() {
+  clearTimeout(aiTimer);
+  session.aiThinking = false;
+  if (session.roomClient) {
+    session.roomClient.close();
+    session.roomClient = null;
+  }
+  session.roomCode = null;
+  session.role = null;
+  session.peerConnected = false;
+  el.modalQr.classList.add("hidden");
+  el.modalPrompt.classList.add("hidden");
+  el.modalGameover.classList.add("hidden");
+  el.viewGame.classList.add("hidden");
+  el.viewLobby.classList.remove("hidden");
+  el.netPill.className = "net-pill local";
+  el.lblNetText.textContent = "本地";
+  refreshStatsLabel();
+}
+
+function startLocalGame(playType, aiDiff = "medium") {
+  clearTimeout(aiTimer);
+  session.playType = playType;
+  session.aiDifficulty = aiDiff;
+  session.perspective = "W";
+  session.mySide = "W";
+  session.roomCode = null;
+  session.role = null;
+  session.statsRecordedForSeq = -1;
+  session.gameState = createInitialState(session.selectedMode, {
+    pieRule: session.selectedMode === MODES.BATTLE && session.pieRule,
+  });
+  clearSelection();
+  el.netPill.className = "net-pill local";
+  el.lblNetText.textContent = playType === "pass" ? "同屏" : "本地 AI";
+  enterGameView();
+}
+
+function performLocalRestart() {
+  clearTimeout(aiTimer);
+  session.aiThinking = false;
+  session.statsRecordedForSeq = -1;
+  session.gameState = createInitialState(session.selectedMode, {
+    pieRule: session.selectedMode === MODES.BATTLE && session.pieRule,
+  });
+  clearSelection();
+  el.modalGameover.classList.add("hidden");
+  renderGame();
+}
+
+function openRoomQrModal(code) {
+  const inviteUrl = `${location.origin}${location.pathname}?room=${code}`;
+  el.qrRoomCode.textContent = code;
+  el.qrSvgBox.innerHTML = renderQrSvg(inviteUrl);
+  el.qrPeerStatus.textContent = session.peerConnected
+    ? "对手已进房，可随时开战！"
+    : "让家人扫此码，或输入四位数字加入";
+  el.modalQr.classList.remove("hidden");
+}
+
+function bindEvents() {
+  el.modeClassic.addEventListener("click", () => setSelectedMode(MODES.CLASSIC));
+  el.modeBattle.addEventListener("click", () => setSelectedMode(MODES.BATTLE));
+  el.chkPie.addEventListener("change", () => {
+    session.pieRule = el.chkPie.checked;
+  });
+
+  el.btnPassPlay.addEventListener("click", () => {
+    sfx.unlockAudio();
+    startLocalGame("pass");
+  });
+
+  for (const btn of el.aiButtons) {
+    btn.addEventListener("click", () => {
+      sfx.unlockAudio();
+      startLocalGame("ai", btn.dataset.ai || "medium");
+    });
+  }
+
+  const openTut = () => {
+    markTutorialSeen();
+    mountTutorial(el.tutorialMount);
+  };
+  el.btnOpenTutorial.addEventListener("click", openTut);
+  el.btnLobbyHelp.addEventListener("click", openTut);
+  el.btnGameHelp.addEventListener("click", openTut);
+
+  el.btnHome.addEventListener("click", leaveToLobby);
+
+  el.btnTogglePreview.addEventListener("click", () => {
+    session.showPreview = !session.showPreview;
+    el.btnTogglePreview.classList.toggle("active", session.showPreview);
+    el.btnTogglePreview.setAttribute("aria-pressed", String(session.showPreview));
+    el.btnTogglePreview.textContent = session.showPreview ? "预览开" : "预览关";
+    renderGame();
+  });
+
+  el.btnToggleSound.addEventListener("click", () => {
+    sfx.setMuted(!sfx.isMuted());
+    refreshSoundButton();
+  });
+
+  el.btnPieSwap.addEventListener("click", () => {
+    if (!canPieSwap(session.gameState)) return;
+    if (session.playType === "online" && session.role === "guest") {
+      session.roomClient?.send({ type: "PIE_SWAP", seq: session.gameState.seq });
+      return;
+    }
+    session.gameState = applyPieSwap(session.gameState);
+    clearSelection();
+    sfx.playSelect();
+    renderGame();
+    if (session.playType === "online" && session.role === "host") {
+      session.onHostStateAdvance?.(session.gameState);
+    }
+    maybeTriggerAI();
+  });
+
+  el.btnUndo.addEventListener("click", () => {
+    if (session.playType === "online") {
+      session.requestOnlineUndo?.();
+      return;
+    }
+    const steps = session.playType === "ai" && session.gameState.turn === "W" ? 2 : 1;
+    const prev = undoLastMove(session.gameState, steps);
+    if (prev) {
+      session.gameState = prev;
+      clearSelection();
+      sfx.playSelect();
+      renderGame();
+    }
+  });
+
+  el.btnRestart.addEventListener("click", () => {
+    if (session.playType === "online") {
+      session.requestOnlineRematch?.();
+      return;
+    }
+    performLocalRestart();
+  });
+
+  el.btnGameoverLobby.addEventListener("click", leaveToLobby);
+  el.btnGameoverRematch.addEventListener("click", () => {
+    if (session.playType === "online") {
+      session.requestOnlineRematch?.();
+      return;
+    }
+    performLocalRestart();
+  });
+
+  // Emotes
+  el.emoteTray.innerHTML = EMOTES.map(
+    (item) =>
+      `<button type="button" class="emote-item" data-emote="${item.id}">${item.svg}<span>${item.label}</span></button>`
+  ).join("");
+
+  el.btnEmoteOpen.addEventListener("click", (e) => {
+    e.stopPropagation();
+    el.emoteTray.classList.toggle("hidden");
+  });
+
+  el.emoteTray.addEventListener("click", (e) => {
+    const itemBtn = e.target.closest("[data-emote]");
+    if (!itemBtn) return;
+    const emoteId = itemBtn.dataset.emote;
+    el.emoteTray.classList.add("hidden");
+    showEmote(session.perspective, emoteId);
+    if (session.playType === "online") {
+      session.roomClient?.send({ type: "EMOTE", emoteId, side: session.mySide });
+    }
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".emote-wrapper")) {
+      el.emoteTray.classList.add("hidden");
+    }
+  });
+
+  // QR Modal
+  el.btnQrClose.addEventListener("click", () => el.modalQr.classList.add("hidden"));
+  el.btnQrGo.addEventListener("click", () => el.modalQr.classList.add("hidden"));
+  el.btnRoomPill.addEventListener("click", () => {
+    if (session.roomCode) openRoomQrModal(session.roomCode);
+  });
+  el.btnCopyLink.addEventListener("click", async () => {
+    if (!session.roomCode) return;
+    const url = `${location.origin}${location.pathname}?room=${session.roomCode}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      el.qrPeerStatus.textContent = "已复制房间邀请链接！发给家人点开即可";
+    } catch {
+      el.qrPeerStatus.textContent = `请手动复制：${url}`;
+    }
+  });
+
+  // Online stubs (activated fully once net/roomClient.js is wired in Step 4)
+  el.btnCreateRoom.addEventListener("click", () => {
+    if (typeof session.startOnlineHost === "function") {
+      session.startOnlineHost();
+    } else {
+      setLobbyHint("联机服务正在启动中，请稍候或先玩同屏 / AI 模式");
+    }
+  });
+
+  el.btnJoinRoom.addEventListener("click", () => {
+    const code = el.inputRoomCode.value.trim();
+    if (!/^\d{4}$/.test(code)) {
+      setLobbyHint("请输入正确的 4 位数字房间号");
+      return;
+    }
+    if (typeof session.startOnlineGuest === "function") {
+      session.startOnlineGuest(code);
+    } else {
+      setLobbyHint("联机服务正在启动中，请稍候或先玩同屏 / AI 模式");
+    }
+  });
+}
+
+// Register Service Worker quietly
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+
+refreshSoundButton();
+refreshStatsLabel();
+bindEvents();
+
+if (shouldAutoShowTutorial()) {
+  el.btnOpenTutorial.textContent = "30秒玩法指引（新玩家推荐）";
+}
+
+export { session, el, renderGame, showEmote, showPrompt, showGameOverModal, enterGameView, openRoomQrModal, clearSelection, commitLocalMove, playSoundForState, recordOutcomeIfNeeded, setLobbyHint, setSelectedMode };

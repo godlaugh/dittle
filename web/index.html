@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#4e3220" />
+  <title>Dittle · 骰子对决</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script defer src="./vendor/qrcode.js"></script>
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Lobby Screen -->
+    <main id="view-lobby" class="view-lobby">
+      <header class="lobby-hero">
+        <div class="hero-mark" aria-hidden="true">
+          <img src="./icon.svg" alt="" width="44" height="44" />
+        </div>
+        <div class="hero-copy">
+          <h1>Dittle · 骰子对决</h1>
+          <p>家庭扫码即玩的立体木制骰棋</p>
+        </div>
+        <button type="button" id="btn-lobby-help" class="icon-btn" title="规则教学" aria-label="规则教学">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4"/><circle cx="12" cy="17.5" r=".7" fill="currentColor"/></svg>
+        </button>
+      </header>
+
+      <section class="panel-card mode-card">
+        <div class="section-label">选择对局规则</div>
+        <div class="segmented" role="radiogroup" aria-label="游戏模式">
+          <button type="button" id="mode-classic" class="seg-btn active" data-mode="classic" aria-checked="true">
+            <strong>经典竞速</strong>
+            <span>可借跳 · 过线比总分</span>
+          </button>
+          <button type="button" id="mode-battle" class="seg-btn" data-mode="battle" aria-checked="false">
+            <strong>战斗对决</strong>
+            <span>禁跳 · 碰撞合击吃子</span>
+          </button>
+        </div>
+        <label id="pie-option-row" class="toggle-row hidden">
+          <input type="checkbox" id="chk-pie-rule" />
+          <span>启用 Pie 首步交换权（平衡战斗先手优势）</span>
+        </label>
+      </section>
+
+      <section class="panel-card online-card">
+        <div class="section-label">双机扫码 / 四位房号联机</div>
+        <button type="button" id="btn-create-room" class="primary-btn full-btn">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 21h2M21 14v2"/></svg>
+          <span>创建房间（生成二维码与 4 位码）</span>
+        </button>
+        <div class="join-row">
+          <input
+            type="text"
+            id="input-room-code"
+            class="code-input"
+            inputmode="numeric"
+            pattern="[0-9]*"
+            maxlength="4"
+            placeholder="输入 4 位房号"
+            aria-label="输入 4 位房号"
+          />
+          <button type="button" id="btn-join-room" class="secondary-btn join-btn">加入</button>
+        </div>
+        <p id="lobby-status-msg" class="hint-text" role="status"></p>
+      </section>
+
+      <section class="panel-card local-card">
+        <div class="section-label">单机与线下同桌</div>
+        <div class="local-grid">
+          <button type="button" id="btn-pass-play" class="secondary-btn local-tile">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18"/></svg>
+            <span>同屏面对面</span>
+          </button>
+          <div class="ai-group" aria-label="单人 AI 难度">
+            <span class="ai-label">单人 AI 练手</span>
+            <div class="ai-pills">
+              <button type="button" id="btn-ai-easy" class="chip-btn" data-ai="easy">入门</button>
+              <button type="button" id="btn-ai-medium" class="chip-btn" data-ai="medium">进阶</button>
+              <button type="button" id="btn-ai-hard" class="chip-btn" data-ai="hard">大师</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="lobby-footer">
+        <button type="button" id="btn-open-tutorial" class="ghost-btn">30秒玩法指引</button>
+        <span id="stats-summary" class="stats-pill">战绩：0 胜 · 0 负</span>
+      </footer>
+    </main>
+
+    <!-- Game Screen -->
+    <main id="view-game" class="view-game hidden">
+      <header class="top-bar">
+        <button type="button" id="btn-home" class="icon-btn" aria-label="返回大厅" title="返回大厅">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+
+        <button type="button" id="btn-room-pill" class="room-pill" title="点击查看房间二维码">
+          <span id="lbl-mode-tag" class="mode-tag">经典</span>
+          <span id="lbl-room-tag" class="room-tag hidden">房 #0000</span>
+        </button>
+
+        <div id="net-pill" class="net-pill local">
+          <span class="net-dot"></span>
+          <span id="lbl-net-text">本地</span>
+        </div>
+
+        <div class="top-actions">
+          <button type="button" id="btn-toggle-preview" class="chip-toggle active" aria-pressed="true" title="开关落点点数预览">预览开</button>
+          <button type="button" id="btn-toggle-sound" class="icon-btn" aria-label="切换音效" title="切换音效">
+            <svg id="icon-sound-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+            <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>
+          </button>
+          <button type="button" id="btn-game-help" class="icon-btn" aria-label="帮助" title="玩法教学">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4"/><circle cx="12" cy="17.5" r=".7" fill="currentColor"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Opponent Info Strip (rotates 180deg in Pass-and-Play) -->
+      <section id="strip-opponent" class="player-strip opp">
+        <div class="player-meta">
+          <span id="dot-opp-side" class="side-chip black"></span>
+          <strong id="lbl-opp-name">对手</strong>
+          <span id="turn-badge-opp" class="turn-pill hidden">思考中</span>
+        </div>
+        <div class="player-score" id="lbl-opp-score">过线 0 分</div>
+        <div id="emote-opp" class="emote-toast hidden"></div>
+      </section>
+
+      <!-- 7x7 Wooden 3D Board -->
+      <section class="board-stage">
+        <div id="board-mount" class="board-mount"></div>
+      </section>
+
+      <!-- Self Info & Selected Die Net Inspector -->
+      <section id="strip-self" class="player-strip self">
+        <div class="self-left">
+          <div class="player-meta">
+            <span id="dot-self-side" class="side-chip white"></span>
+            <strong id="lbl-self-name">我方</strong>
+            <span id="turn-badge-self" class="turn-pill active">你的回合</span>
+          </div>
+          <div class="self-subrow">
+            <span class="player-score" id="lbl-self-score">过线 0 分</span>
+            <button type="button" id="btn-pie-swap" class="pie-btn hidden">换边 (Pie)</button>
+          </div>
+        </div>
+
+        <div id="die-inspector" class="die-inspector" aria-label="当前选中骰子六面展开">
+          <span class="insp-empty">点选己方骰子预览六面</span>
+        </div>
+        <div id="emote-self" class="emote-toast hidden"></div>
+      </section>
+
+      <!-- Bottom Quick Action Strip -->
+      <footer class="bottom-bar">
+        <button type="button" id="btn-undo" class="action-btn">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+          <span>悔棋</span>
+        </button>
+
+        <div class="emote-wrapper">
+          <button type="button" id="btn-emote-open" class="action-btn">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+            <span>表情</span>
+          </button>
+          <div id="emote-tray" class="emote-tray hidden" role="menu"></div>
+        </div>
+
+        <button type="button" id="btn-restart" class="action-btn">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          <span>重开</span>
+        </button>
+      </footer>
+    </main>
+
+    <!-- QR / Room Invite Modal -->
+    <div id="modal-qr" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card qr-card">
+        <div class="modal-header">
+          <span class="badge-pill">邀请家人扫码开战</span>
+          <button type="button" id="btn-qr-close" class="ghost-btn">关闭</button>
+        </div>
+        <div class="qr-code-hero">
+          <span class="qr-code-label">四位房间号</span>
+          <div id="qr-room-code" class="qr-digits">----</div>
+        </div>
+        <div id="qr-svg-box" class="qr-svg-box"></div>
+        <p id="qr-peer-status" class="qr-peer-status">等待对手扫码或输入房号加入…</p>
+        <div class="modal-footer qr-actions">
+          <button type="button" id="btn-copy-link" class="secondary-btn">复制邀请链接</button>
+          <button type="button" id="btn-qr-go" class="primary-btn">查看棋盘</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Prompt / Undo Approval Modal -->
+    <div id="modal-prompt" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card prompt-card">
+        <h3 id="prompt-title">提示</h3>
+        <p id="prompt-body"></p>
+        <div id="prompt-actions" class="modal-footer"></div>
+      </div>
+    </div>
+
+    <!-- Game Over Modal -->
+    <div id="modal-gameover" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card gameover-card">
+        <span id="gameover-tag" class="badge-pill">对局结束</span>
+        <h2 id="gameover-title">白方获胜</h2>
+        <p id="gameover-detail"></p>
+        <div class="modal-footer gameover-actions">
+          <button type="button" id="btn-gameover-lobby" class="secondary-btn">返回大厅</button>
+          <button type="button" id="btn-gameover-rematch" class="primary-btn">再来一局</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tutorial-mount"></div>
+  </div>
+</body>
+</html>

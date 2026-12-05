@@ -1,0 +1,19 @@
+{
+  "name": "Dittle · 骰子对决",
+  "short_name": "Dittle",
+  "description": "家庭扫码 / 四位房号即时对战的立体木制骰子桌游",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4ecdf",
+  "theme_color": "#4e3220",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
