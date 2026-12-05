@@ -3,8 +3,8 @@ import { dieToMatrix3d, mirrorCoord, mirrorDie } from "../engine/dieMath.js";
 import { BOARD_SIZE, MODES, targetRowFor } from "../engine/rules.js";
 
 function pipSvg(faceValue, owner) {
-  const dot = owner === "W" ? "#141820" : "#f8fafc";
-  const accent = owner === "W" ? "#dc352b" : "#f25c4f";
+  const dot = owner === "W" ? "#161618" : "#f7f6f2";
+  const accent = owner === "W" ? "#cc3326" : "#ef5b4e";
   const coords = {
     1: [[50, 50, true]],
     2: [
