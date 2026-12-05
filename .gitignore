@@ -1,0 +1,5 @@
+server/dittle-server
+qa-shots/
+node_modules/
+.DS_Store
+*.log
