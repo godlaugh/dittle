@@ -11,13 +11,7 @@
   --accent: #356085;
   --accent-deep: #284b6a;
   --accent-soft: rgba(53, 96, 133, 0.1);
-  --wood-base-top: #f3e3c3;
-  --wood-base-mid: #ecd7b0;
-  --wood-base-bot: #e4cb9c;
-  --wood-rim-top: #ebd5ac;
-  --wood-rim-bot: #d8ba84;
-  --wood-line: rgba(94, 66, 30, 0.22);
-  --wood-line-strong: rgba(84, 58, 24, 0.42);
+  --wood-line: rgba(42, 24, 6, 0.44);
   --sem-win: #257a52;
   --sem-tie: #b57214;
   --sem-lose: #c4332f;
@@ -28,7 +22,7 @@
   --shadow-modal: 0 24px 48px -12px rgba(34, 38, 44, 0.18), 0 0 0 1px rgba(34, 38, 44, 0.06);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
-  --board-size: min(92vw, 54dvh, 456px);
+  --board-size: min(92vw, 57dvh, 468px);
   --cell-size: calc(var(--board-size) / 7);
   --die-size: calc(var(--cell-size) * 0.72);
   --die-half: calc(var(--die-size) / 2);
@@ -537,7 +531,7 @@ textarea:focus-visible {
 }
 
 .player-strip.self {
-  min-height: 58px;
+  min-height: 40px;
 }
 
 .player-meta {
@@ -589,17 +583,11 @@ textarea:focus-visible {
   white-space: nowrap;
 }
 
-.self-left {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.self-subrow {
+.self-right {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .pie-btn {
@@ -612,57 +600,7 @@ textarea:focus-visible {
   border: 1px solid rgba(53, 96, 133, 0.22);
 }
 
-/* Selected Die 6-face Cross Mini Inspector */
-.die-inspector {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  min-width: 96px;
-}
-
-.insp-empty {
-  font-size: 11px;
-  color: var(--ink-muted);
-  text-align: right;
-}
-
-.insp-cross {
-  display: grid;
-  grid-template-columns: repeat(3, 18px);
-  grid-template-rows: repeat(3, 16px);
-  gap: 2px;
-  align-items: center;
-  justify-items: center;
-}
-
-.insp-cell {
-  width: 18px;
-  height: 16px;
-  border-radius: 4px;
-  font-size: 10.5px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg-subtle);
-  color: var(--ink-secondary);
-  border: 1px solid var(--border-hairline);
-}
-
-.insp-cell.top {
-  background: var(--btn-primary);
-  color: #ffffff;
-  border-color: var(--btn-primary);
-}
-
-.insp-cell.n { grid-column: 2; grid-row: 1; }
-.insp-cell.w { grid-column: 1; grid-row: 2; }
-.insp-cell.top { grid-column: 2; grid-row: 2; }
-.insp-cell.e { grid-column: 3; grid-row: 2; }
-.insp-cell.s { grid-column: 2; grid-row: 3; }
-
-/* Board Frame & Single-Slab Kaya Wood Go Grid */
+/* Board Frame & Skeuomorphic Real-Wood Kaya Go Slab */
 .board-stage {
   display: flex;
   align-items: center;
@@ -679,39 +617,31 @@ textarea:focus-visible {
 }
 
 .board-frame {
-  padding: 11px;
-  border-radius: 14px;
+  padding: 14px;
+  border-radius: 10px;
   background:
-    url("./wood-grain.svg"),
-    linear-gradient(160deg, var(--wood-rim-top) 0%, var(--wood-rim-bot) 100%);
-  background-size: 320px 320px, 100% 100%;
-  border: 1px solid rgba(132, 94, 44, 0.28);
+    linear-gradient(155deg, rgba(255, 248, 228, 0.14) 0%, rgba(92, 54, 14, 0.14) 100%),
+    url("./wood-kaya.jpg") center / cover no-repeat;
+  border: 1px solid rgba(108, 66, 20, 0.48);
   box-shadow:
-    0 16px 32px -12px rgba(54, 38, 16, 0.18),
-    0 4px 10px -2px rgba(54, 38, 16, 0.08),
-    inset 0 1px 0 rgba(255, 251, 240, 0.68),
-    inset 0 -2px 0 rgba(118, 78, 32, 0.16);
+    0 4px 0 #a87a3c,
+    0 6px 0 #7f5824,
+    0 18px 34px -6px rgba(42, 26, 8, 0.32),
+    0 8px 14px -4px rgba(42, 26, 8, 0.18),
+    inset 0 1.5px 1px rgba(255, 250, 232, 0.58),
+    inset 0 -2px 3px rgba(92, 54, 14, 0.28);
 }
 
 .board-surface {
   position: relative;
   width: var(--board-size);
   height: var(--board-size);
-  border-radius: 4px;
+  border-radius: 3px;
   overflow: hidden;
-  background-color: var(--wood-base-mid);
-  background-image:
-    url("./wood-grain.svg"),
-    repeating-linear-gradient(
-      90deg,
-      rgba(110, 68, 22, 0.018) 0px,
-      rgba(110, 68, 22, 0.018) 2px,
-      transparent 2px,
-      transparent 9px
-    ),
-    linear-gradient(180deg, var(--wood-base-top) 0%, var(--wood-base-mid) 52%, var(--wood-base-bot) 100%);
-  background-size: 360px 360px, auto, 100% 100%;
-  box-shadow: 0 0 0 1.5px var(--wood-line-strong);
+  background: radial-gradient(ellipse at 28% 18%, rgba(255, 252, 240, 0.14) 0%, rgba(92, 54, 14, 0.04) 100%);
+  box-shadow:
+    0 0 0 1.75px rgba(38, 22, 6, 0.72),
+    0 1px 0 rgba(255, 248, 225, 0.34);
 }
 
 .board-cells {
@@ -752,28 +682,28 @@ textarea:focus-visible {
 }
 
 .board-cell.goal-top::after {
-  background: rgba(128, 86, 32, 0.045);
-  border-bottom: 1.5px solid rgba(84, 58, 24, 0.34);
+  background: rgba(78, 44, 10, 0.08);
+  border-bottom: 1.75px solid rgba(38, 22, 6, 0.58);
 }
 
 .board-cell.goal-bottom::after {
-  background: rgba(128, 86, 32, 0.045);
-  border-top: 1.5px solid rgba(84, 58, 24, 0.34);
+  background: rgba(78, 44, 10, 0.08);
+  border-top: 1.75px solid rgba(38, 22, 6, 0.58);
 }
 
 .board-cell.cell-last-from {
-  background-color: rgba(118, 76, 22, 0.09);
-  box-shadow: inset 0 0 0 1px rgba(94, 62, 20, 0.24);
+  background-color: rgba(68, 38, 8, 0.13);
+  box-shadow: inset 0 0 0 1px rgba(48, 26, 6, 0.32);
 }
 
 .board-cell.cell-last-to {
-  background-color: rgba(118, 76, 22, 0.16);
-  box-shadow: inset 0 0 0 1.5px rgba(84, 54, 18, 0.42);
+  background-color: rgba(68, 38, 8, 0.21);
+  box-shadow: inset 0 0 0 1.5px rgba(42, 22, 4, 0.5);
 }
 
 .board-cell.cell-selected {
-  background-color: rgba(255, 253, 248, 0.34);
-  box-shadow: inset 0 0 0 1.5px rgba(59, 74, 89, 0.58);
+  background-color: rgba(255, 252, 242, 0.26);
+  box-shadow: inset 0 0 0 2px rgba(28, 22, 16, 0.65);
 }
 
 /* 3D Dice Layer */
@@ -814,7 +744,7 @@ textarea:focus-visible {
 }
 
 .die-slot.selected .die-stage {
-  transform: perspective(560px) translateY(-2px) scale(1.04);
+  transform: perspective(560px) translateY(-2.5px) scale(1.05);
 }
 
 .die-stage.hop-anim {
@@ -832,9 +762,9 @@ textarea:focus-visible {
   width: 90%;
   height: 90%;
   border-radius: 9px;
-  background: rgba(56, 36, 14, 0.28);
-  transform: translate3d(0, 4px, calc(var(--die-half) * -1 - 1px));
-  filter: blur(3px);
+  background: rgba(34, 18, 4, 0.44);
+  transform: translate3d(1px, 4.5px, calc(var(--die-half) * -1 - 1px));
+  filter: blur(3.5px);
 }
 
 .die-cube {
@@ -856,19 +786,19 @@ textarea:focus-visible {
 }
 
 .die-W .die-face {
-  background: linear-gradient(155deg, #ffffff 0%, #f5f3ec 100%);
-  border: 1px solid rgba(78, 56, 30, 0.28);
+  background: linear-gradient(145deg, #ffffff 0%, #f8f4ea 62%, #ebe3d3 100%);
+  border: 1px solid rgba(92, 64, 28, 0.38);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.96),
-    inset 0 -1.5px 2px rgba(56, 38, 18, 0.1);
+    inset 0 -1.5px 2.5px rgba(72, 48, 18, 0.14);
 }
 
 .die-B .die-face {
-  background: linear-gradient(155deg, #2b2d30 0%, #151618 100%);
-  border: 1px solid #3c3f45;
+  background: linear-gradient(145deg, #3c3f45 0%, #202226 55%, #121316 100%);
+  border: 1px solid rgba(12, 13, 16, 0.85);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 -1.5px 2px rgba(0, 0, 0, 0.5);
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.62);
 }
 
 .die-slot.on-goal .die-face {
@@ -876,7 +806,7 @@ textarea:focus-visible {
 }
 
 .die-slot.selected .die-face {
-  box-shadow: inset 0 0 0 1.5px rgba(59, 74, 89, 0.5);
+  box-shadow: inset 0 0 0 1.5px rgba(59, 74, 89, 0.55);
 }
 
 .die-slot.die-B.selected .die-face {
@@ -884,7 +814,7 @@ textarea:focus-visible {
 }
 
 .die-slot.selected .die-shadow {
-  background: rgba(44, 28, 10, 0.36);
+  background: rgba(28, 14, 2, 0.52);
 }
 
 .face-pips {
@@ -944,8 +874,8 @@ textarea:focus-visible {
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.94);
   color: #22262c;
-  border: 1px solid rgba(84, 58, 24, 0.24);
-  box-shadow: 0 2px 6px rgba(62, 42, 16, 0.14);
+  border: 1px solid rgba(54, 34, 12, 0.28);
+  box-shadow: 0 2px 6px rgba(34, 18, 4, 0.22);
   white-space: nowrap;
 }
 
@@ -1313,7 +1243,7 @@ textarea:focus-visible {
 
 @media (min-width: 760px) {
   :root {
-    --board-size: min(92vw, 56dvh, 488px);
+    --board-size: min(92vw, 60dvh, 504px);
   }
   .view-lobby {
     justify-content: center;

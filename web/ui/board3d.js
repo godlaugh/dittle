@@ -39,12 +39,15 @@ function pipSvg(faceValue, owner) {
     ],
   };
   const circles = (coords[faceValue] || [])
-    .map(
-      ([cx, cy, isOne]) =>
-        `<circle cx="${cx}" cy="${cy}" r="${faceValue === 1 ? 12.2 : 8.4}" fill="${
-          isOne ? accent : dot
-        }"/>`
-    )
+    .map(([cx, cy, isOne]) => {
+      const r = faceValue === 1 ? 12.2 : 8.4;
+      const fill = isOne ? accent : dot;
+      const bevel =
+        owner === "W"
+          ? `<circle cx="${cx}" cy="${cy + 1.3}" r="${r}" fill="rgba(255,255,255,0.88)"/>`
+          : `<circle cx="${cx}" cy="${cy - 1.1}" r="${r}" fill="rgba(0,0,0,0.68)"/>`;
+      return `${bevel}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}"/>`;
+    })
     .join("");
   return `<svg viewBox="0 0 100 100" class="face-pips" aria-hidden="true">${circles}</svg>`;
 }

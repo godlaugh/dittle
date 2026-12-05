@@ -1,4 +1,4 @@
-const CACHE_NAME = "dittle-shell-v5";
+const CACHE_NAME = "dittle-shell-v6";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -6,7 +6,7 @@ const SHELL_ASSETS = [
   "./app.js",
   "./manifest.webmanifest",
   "./icon.svg",
-  "./wood-grain.svg",
+  "./wood-kaya.jpg",
   "./vendor/qrcode.js",
   "./engine/dieMath.js",
   "./engine/rules.js",

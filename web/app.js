@@ -1,6 +1,5 @@
 // Dittle · 骰子对决 frontend coordinator (Local Pass-and-Play, 3-Tier AI, and WebRTC/WS Online Multiplayer).
 import { chooseAIMove } from "./engine/ai.js";
-import { getFaces, mirrorDie } from "./engine/dieMath.js";
 import {
   MSG_TYPES,
   computeStateHash,
@@ -166,7 +165,6 @@ const el = {
   turnBadgeSelf: document.getElementById("turn-badge-self"),
   lblSelfScore: document.getElementById("lbl-self-score"),
   btnPieSwap: document.getElementById("btn-pie-swap"),
-  dieInspector: document.getElementById("die-inspector"),
   emoteSelf: document.getElementById("emote-self"),
 
   btnUndo: document.getElementById("btn-undo"),
@@ -465,31 +463,6 @@ function maybeTriggerAI() {
   }, 240);
 }
 
-function renderInspector() {
-  const st = session.gameState;
-  if (!session.selectedCoord) {
-    el.dieInspector.innerHTML = `<span class="insp-empty">点选己方骰子预览六面</span>`;
-    return;
-  }
-  const [r, c] = session.selectedCoord;
-  const cell = st.board[r][c];
-  if (!cell) {
-    el.dieInspector.innerHTML = `<span class="insp-empty">点选己方骰子预览六面</span>`;
-    return;
-  }
-  const viewDie = session.perspective === "B" ? mirrorDie(cell.die) : cell.die;
-  const f = getFaces(viewDie);
-  el.dieInspector.innerHTML = `
-    <div class="insp-cross" title="上方为前，下方为朝自己侧">
-      <span class="insp-cell n">${f.north}</span>
-      <span class="insp-cell w">${f.west}</span>
-      <span class="insp-cell top">${f.top}</span>
-      <span class="insp-cell e">${f.east}</span>
-      <span class="insp-cell s">${f.south}</span>
-    </div>
-  `;
-}
-
 function scoreLabel(st, side) {
   if (st.mode === MODES.CLASSIC) {
     return `过线 ${st.scores[side]} 分`;
@@ -554,7 +527,6 @@ function renderGame() {
     session.aiThinking ||
     (session.playType === "online" ? st.seq === 0 : !st.history || st.history.length === 0);
 
-  renderInspector();
   board.render({
     state: st,
     perspective: session.perspective,

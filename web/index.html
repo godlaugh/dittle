@@ -140,22 +140,16 @@
         <div id="board-mount" class="board-mount"></div>
       </section>
 
-      <!-- Self Info & Selected Die Net Inspector -->
+      <!-- Self Info Strip -->
       <section id="strip-self" class="player-strip self">
-        <div class="self-left">
-          <div class="player-meta">
-            <span id="dot-self-side" class="side-chip white"></span>
-            <strong id="lbl-self-name">我方</strong>
-            <span id="turn-badge-self" class="turn-pill active">你的回合</span>
-          </div>
-          <div class="self-subrow">
-            <span class="player-score" id="lbl-self-score">过线 0 分</span>
-            <button type="button" id="btn-pie-swap" class="pie-btn hidden">换边 (Pie)</button>
-          </div>
+        <div class="player-meta">
+          <span id="dot-self-side" class="side-chip white"></span>
+          <strong id="lbl-self-name">我方</strong>
+          <span id="turn-badge-self" class="turn-pill active">你的回合</span>
         </div>
-
-        <div id="die-inspector" class="die-inspector" aria-label="当前选中骰子六面展开">
-          <span class="insp-empty">点选己方骰子预览六面</span>
+        <div class="self-right">
+          <button type="button" id="btn-pie-swap" class="pie-btn hidden">换边 (Pie)</button>
+          <span class="player-score" id="lbl-self-score">过线 0 分</span>
         </div>
         <div id="emote-self" class="emote-toast hidden"></div>
       </section>
