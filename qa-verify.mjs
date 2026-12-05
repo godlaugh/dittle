@@ -57,7 +57,18 @@ async function run() {
       await assertNoOverflow(p, `Lobby ${vp.width}x${vp.height}`, false);
       if (vp.width === 390) {
         await p.screenshot({ path: path.join(SHOTS_DIR, "00-lobby.png") });
-        await p.click("#btn-open-tutorial");
+        await p.click("#tab-ai");
+        await p.waitForSelector("#panel-ai:not(.hidden)");
+        await p.screenshot({ path: path.join(SHOTS_DIR, "00b-lobby-ai.png") });
+        await p.click("#tab-pass");
+        await p.waitForSelector("#panel-pass:not(.hidden)");
+        await p.screenshot({ path: path.join(SHOTS_DIR, "00c-lobby-pass.png") });
+        await p.click("#btn-lobby-settings");
+        await p.waitForSelector("#modal-settings:not(.hidden)");
+        await p.screenshot({ path: path.join(SHOTS_DIR, "00d-settings.png") });
+        await p.click("#btn-settings-close");
+        await p.waitForSelector("#modal-settings", { state: "hidden" });
+        await p.click("#btn-lobby-help");
         await p.waitForSelector(".tutorial-card");
         await p.screenshot({ path: path.join(SHOTS_DIR, "06-tutorial-step1.png") });
         await p.click(".tut-next");
@@ -66,7 +77,9 @@ async function run() {
         await p.screenshot({ path: path.join(SHOTS_DIR, "08-tutorial-step3.png") });
         await p.click(".tut-skip");
         await p.waitForSelector(".tutorial-card", { state: "detached" });
+        await p.waitForSelector("#help-new-dot", { state: "hidden" });
       }
+      await p.click("#tab-pass");
       await p.click("#btn-pass-play");
       await p.waitForSelector("#view-game:not(.hidden)");
       await assertNoOverflow(p, `Game ${vp.width}x${vp.height}`, vp.portraitFit);
@@ -157,7 +170,9 @@ async function run() {
     attachErrorCollector(aiPage, "BattleAI", errors);
     await aiPage.goto(BASE_URL, { waitUntil: "networkidle" });
     await aiPage.click("#mode-battle");
+    await aiPage.click("#tab-ai");
     await aiPage.click("#btn-ai-medium");
+    await aiPage.click("#btn-start-ai");
     await aiPage.click('.board-cell[data-dr="6"][data-dc="3"]');
     await aiPage.click('.move-target[data-dr="5"][data-dc="3"]');
     await aiPage.waitForFunction(() => document.querySelectorAll('.die-slot[data-r="1"]').length > 0);
@@ -174,6 +189,7 @@ async function run() {
     const deskPage = await deskCtx.newPage();
     attachErrorCollector(deskPage, "Desktop", errors);
     await deskPage.goto(BASE_URL, { waitUntil: "networkidle" });
+    await deskPage.click("#tab-pass");
     await deskPage.click("#btn-pass-play");
     await assertNoOverflow(deskPage, "Desktop PassPlay 1440x900", false);
 

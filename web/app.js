@@ -24,6 +24,26 @@ import { markTutorialSeen, mountTutorial, shouldAutoShowTutorial } from "./ui/tu
 
 const STATS_KEY = "dittle_stats_v1";
 const ONLINE_SESSION_KEY = "dittle_online_session_v1";
+const PREF_PREVIEW_KEY = "dittle_pref_preview_v1";
+const PREF_PIE_KEY = "dittle_pref_pie_v1";
+const PREF_AI_KEY = "dittle_pref_ai_v1";
+
+function loadPref(key, fallback) {
+  try {
+    const val = localStorage.getItem(key);
+    return val === null ? fallback : val;
+  } catch {
+    return fallback;
+  }
+}
+
+function savePref(key, value) {
+  try {
+    localStorage.setItem(key, String(value));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function newClientId() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -126,18 +146,30 @@ const el = {
   viewGame: document.getElementById("view-game"),
   modeClassic: document.getElementById("mode-classic"),
   modeBattle: document.getElementById("mode-battle"),
-  pieRow: document.getElementById("pie-option-row"),
-  chkPie: document.getElementById("chk-pie-rule"),
+  battlePieTag: document.getElementById("battle-pie-tag"),
+  lblRuleDesc: document.getElementById("lbl-rule-desc"),
+  playTabs: Array.from(document.querySelectorAll("[data-play-tab]")),
+  panelOnline: document.getElementById("panel-online"),
+  panelAi: document.getElementById("panel-ai"),
+  panelPass: document.getElementById("panel-pass"),
   btnCreateRoom: document.getElementById("btn-create-room"),
   inputRoomCode: document.getElementById("input-room-code"),
   btnJoinRoom: document.getElementById("btn-join-room"),
   lobbyStatusMsg: document.getElementById("lobby-status-msg"),
   btnPassPlay: document.getElementById("btn-pass-play"),
+  btnStartAi: document.getElementById("btn-start-ai"),
   aiButtons: Array.from(document.querySelectorAll("[data-ai]")),
-  btnOpenTutorial: document.getElementById("btn-open-tutorial"),
   btnLobbyHelp: document.getElementById("btn-lobby-help"),
+  helpNewDot: document.getElementById("help-new-dot"),
+  btnLobbySettings: document.getElementById("btn-lobby-settings"),
   btnGameHelp: document.getElementById("btn-game-help"),
+  modalSettings: document.getElementById("modal-settings"),
+  btnSettingsClose: document.getElementById("btn-settings-close"),
+  chkPrefPreview: document.getElementById("chk-pref-preview"),
+  chkPrefSound: document.getElementById("chk-pref-sound"),
+  chkPie: document.getElementById("chk-pie-rule"),
   statsSummary: document.getElementById("stats-summary"),
+  btnResetStats: document.getElementById("btn-reset-stats"),
 
   btnHome: document.getElementById("btn-home"),
   btnRoomPill: document.getElementById("btn-room-pill"),
@@ -220,9 +252,9 @@ const el = {
 
 const session = {
   selectedMode: MODES.CLASSIC,
-  pieRule: false,
+  pieRule: loadPref(PREF_PIE_KEY, "0") === "1",
   playType: "ai", // "ai" | "pass" | "online"
-  aiDifficulty: "medium",
+  aiDifficulty: loadPref(PREF_AI_KEY, "medium"),
   perspective: "W", // "W" | "B"
   mySide: "W", // in pass-and-play, always current turn; in AI, "W"; in online, role === "host" ? "W" : "B"
   roomCode: null,
@@ -233,7 +265,7 @@ const session = {
   gameState: createInitialState(MODES.CLASSIC),
   selectedCoord: null,
   legalMoves: [],
-  showPreview: true,
+  showPreview: loadPref(PREF_PREVIEW_KEY, "1") !== "0",
   aiThinking: false,
   statsRecordedForSeq: -1,
 };
@@ -249,15 +281,42 @@ const board = createBoard3D(el.boardMount, {
   onMoveTap: handleMoveTap,
 });
 
+function refreshHelpDot() {
+  if (el.helpNewDot) {
+    el.helpNewDot.classList.toggle("hidden", !shouldAutoShowTutorial());
+  }
+}
+
+function refreshPreviewControls() {
+  el.btnTogglePreview.classList.toggle("active", session.showPreview);
+  el.btnTogglePreview.setAttribute("aria-pressed", String(session.showPreview));
+  el.btnTogglePreview.textContent = session.showPreview ? "预览开" : "预览关";
+  if (el.chkPrefPreview) {
+    el.chkPrefPreview.checked = session.showPreview;
+  }
+}
+
 function refreshSoundButton() {
   const m = sfx.isMuted();
   el.iconSoundOn.classList.toggle("hidden", m);
   el.iconSoundOff.classList.toggle("hidden", !m);
+  if (el.chkPrefSound) {
+    el.chkPrefSound.checked = !m;
+  }
+}
+
+function refreshPieState() {
+  if (el.chkPie) {
+    el.chkPie.checked = session.pieRule;
+  }
+  if (el.battlePieTag) {
+    el.battlePieTag.classList.toggle("hidden", !session.pieRule);
+  }
 }
 
 function refreshStatsLabel() {
   const st = loadStats();
-  el.statsSummary.textContent = `战绩：${st.wins} 胜 · ${st.losses} 负${
+  el.statsSummary.textContent = `${st.wins} 胜 · ${st.losses} 负${
     st.draws ? ` · ${st.draws} 平` : ""
   }`;
 }
@@ -273,7 +332,36 @@ function setSelectedMode(mode) {
   el.modeClassic.setAttribute("aria-checked", String(!isBattle));
   el.modeBattle.classList.toggle("active", isBattle);
   el.modeBattle.setAttribute("aria-checked", String(isBattle));
-  el.pieRow.classList.toggle("hidden", !isBattle);
+  if (el.lblRuleDesc) {
+    el.lblRuleDesc.textContent = isBattle
+      ? "禁跳 · 贴身碰撞与 2v1 夹击吃子"
+      : "可借跳 · 抵达对方底线比总分";
+  }
+  refreshPieState();
+}
+
+function setActivePlayTab(tab) {
+  const target = tab === "ai" || tab === "pass" ? tab : "online";
+  for (const btn of el.playTabs) {
+    const active = btn.dataset.playTab === target;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", String(active));
+  }
+  el.panelOnline.classList.toggle("hidden", target !== "online");
+  el.panelAi.classList.toggle("hidden", target !== "ai");
+  el.panelPass.classList.toggle("hidden", target !== "pass");
+  setLobbyHint("");
+}
+
+function setSelectedAiDifficulty(diff) {
+  const next = diff === "easy" || diff === "hard" ? diff : "medium";
+  session.aiDifficulty = next;
+  savePref(PREF_AI_KEY, next);
+  for (const btn of el.aiButtons) {
+    const active = btn.dataset.ai === next;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-checked", String(active));
+  }
 }
 
 function showEmote(targetSide, emoteId) {
@@ -585,6 +673,7 @@ function leaveToLobby() {
   }
   el.modalQr.classList.add("hidden");
   el.modalOfflineQr.classList.add("hidden");
+  el.modalSettings.classList.add("hidden");
   el.modalPrompt.classList.add("hidden");
   el.modalGameover.classList.add("hidden");
   el.viewGame.classList.add("hidden");
@@ -592,6 +681,7 @@ function leaveToLobby() {
   el.netPill.className = "net-pill local";
   el.lblNetText.textContent = "本地";
   refreshStatsLabel();
+  refreshHelpDot();
 }
 
 function startLocalGame(playType, aiDiff = "medium") {
@@ -639,8 +729,22 @@ function openRoomQrModal(code) {
 function bindEvents() {
   el.modeClassic.addEventListener("click", () => setSelectedMode(MODES.CLASSIC));
   el.modeBattle.addEventListener("click", () => setSelectedMode(MODES.BATTLE));
-  el.chkPie.addEventListener("change", () => {
-    session.pieRule = el.chkPie.checked;
+
+  for (const tabBtn of el.playTabs) {
+    tabBtn.addEventListener("click", () => {
+      setActivePlayTab(tabBtn.dataset.playTab);
+    });
+  }
+
+  for (const btn of el.aiButtons) {
+    btn.addEventListener("click", () => {
+      setSelectedAiDifficulty(btn.dataset.ai || "medium");
+    });
+  }
+
+  el.btnStartAi.addEventListener("click", () => {
+    sfx.unlockAudio();
+    startLocalGame("ai", session.aiDifficulty);
   });
 
   el.btnPassPlay.addEventListener("click", () => {
@@ -648,28 +752,60 @@ function bindEvents() {
     startLocalGame("pass");
   });
 
-  for (const btn of el.aiButtons) {
-    btn.addEventListener("click", () => {
-      sfx.unlockAudio();
-      startLocalGame("ai", btn.dataset.ai || "medium");
-    });
-  }
-
   const openTut = () => {
     markTutorialSeen();
-    mountTutorial(el.tutorialMount);
+    refreshHelpDot();
+    mountTutorial(el.tutorialMount, { onClose: refreshHelpDot });
   };
-  el.btnOpenTutorial.addEventListener("click", openTut);
   el.btnLobbyHelp.addEventListener("click", openTut);
   el.btnGameHelp.addEventListener("click", openTut);
+
+  el.btnLobbySettings.addEventListener("click", () => {
+    refreshStatsLabel();
+    refreshPreviewControls();
+    refreshSoundButton();
+    refreshPieState();
+    el.modalSettings.classList.remove("hidden");
+  });
+
+  el.btnSettingsClose.addEventListener("click", () => {
+    el.modalSettings.classList.add("hidden");
+  });
+
+  el.modalSettings.addEventListener("click", (e) => {
+    if (e.target === el.modalSettings) {
+      el.modalSettings.classList.add("hidden");
+    }
+  });
+
+  el.chkPrefPreview.addEventListener("change", () => {
+    session.showPreview = el.chkPrefPreview.checked;
+    savePref(PREF_PREVIEW_KEY, session.showPreview ? "1" : "0");
+    refreshPreviewControls();
+  });
+
+  el.chkPrefSound.addEventListener("change", () => {
+    sfx.setMuted(!el.chkPrefSound.checked);
+    refreshSoundButton();
+  });
+
+  el.chkPie.addEventListener("change", () => {
+    session.pieRule = el.chkPie.checked;
+    savePref(PREF_PIE_KEY, session.pieRule ? "1" : "0");
+    refreshPieState();
+  });
+
+  el.btnResetStats.addEventListener("click", () => {
+    saveStats({ wins: 0, losses: 0, draws: 0 });
+    refreshStatsLabel();
+  });
 
   el.btnHome.addEventListener("click", leaveToLobby);
 
   el.btnTogglePreview.addEventListener("click", () => {
     session.showPreview = !session.showPreview;
-    el.btnTogglePreview.classList.toggle("active", session.showPreview);
-    el.btnTogglePreview.setAttribute("aria-pressed", String(session.showPreview));
-    el.btnTogglePreview.textContent = session.showPreview ? "预览开" : "预览关";
+    savePref(PREF_PREVIEW_KEY, session.showPreview ? "1" : "0");
+    refreshPreviewControls();
     renderGame();
   });
 
@@ -805,11 +941,13 @@ if ("serviceWorker" in navigator) {
 
 refreshSoundButton();
 refreshStatsLabel();
+refreshHelpDot();
+refreshPreviewControls();
+refreshPieState();
+setSelectedAiDifficulty(session.aiDifficulty);
+setSelectedMode(session.selectedMode);
+setActivePlayTab("online");
 bindEvents();
-
-if (shouldAutoShowTutorial()) {
-  el.btnOpenTutorial.textContent = "30秒玩法指引（新玩家推荐）";
-}
 
 function performHostUndo() {
   const prev = undoLastMove(session.gameState, 1);
