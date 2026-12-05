@@ -358,6 +358,20 @@ export function createBoard3D(rootEl, { onCellTap, onMoveTap } = {}) {
       const [tr, tc] = destKey.split(",").map(Number);
       const [tdr, tdc] = toDisplay(tr, tc);
 
+      const fromCoord = primary.from || selectedCoord;
+      let dirArrow = "→";
+      if (fromCoord) {
+        const [fdr, fdc] = toDisplay(fromCoord[0], fromCoord[1]);
+        const ddr = tdr - fdr;
+        const ddc = tdc - fdc;
+        if (ddr < 0 && ddc === 0) dirArrow = "↑";
+        else if (ddr > 0 && ddc === 0) dirArrow = "↓";
+        else if (ddc < 0 && ddr === 0) dirArrow = "←";
+        else if (ddc > 0 && ddr === 0) dirArrow = "→";
+        else if (Math.abs(ddr) >= Math.abs(ddc)) dirArrow = ddr < 0 ? "↑" : "↓";
+        else dirArrow = ddc < 0 ? "←" : "→";
+      }
+
       const marker = document.createElement("button");
       marker.type = "button";
       marker.className = "move-target";
@@ -382,13 +396,13 @@ export function createBoard3D(rootEl, { onCellTap, onMoveTap } = {}) {
             toneClass = "tone-lose";
             badgeText = `危 ${primary.topValue}`;
           } else {
-            badgeText = `→${primary.topValue}`;
+            badgeText = `${dirArrow}${primary.topValue}`;
           }
         } else if (primary.kind === "jump" || primary.kind === "tilt-jump") {
           toneClass = "tone-jump";
           badgeText = `跳${primary.topValue}`;
         } else {
-          badgeText = `→${primary.topValue}`;
+          badgeText = `${dirArrow}${primary.topValue}`;
         }
         if (variants.length > 1) {
           badgeText += "+";

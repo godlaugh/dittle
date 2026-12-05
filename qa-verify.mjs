@@ -59,7 +59,11 @@ async function run() {
         await p.screenshot({ path: path.join(SHOTS_DIR, "00-lobby.png") });
         await p.click("#btn-open-tutorial");
         await p.waitForSelector(".tutorial-card");
-        await p.screenshot({ path: path.join(SHOTS_DIR, "06-tutorial.png") });
+        await p.screenshot({ path: path.join(SHOTS_DIR, "06-tutorial-step1.png") });
+        await p.click(".tut-next");
+        await p.screenshot({ path: path.join(SHOTS_DIR, "07-tutorial-step2.png") });
+        await p.click(".tut-next");
+        await p.screenshot({ path: path.join(SHOTS_DIR, "08-tutorial-step3.png") });
         await p.click(".tut-skip");
         await p.waitForSelector(".tutorial-card", { state: "detached" });
       }
@@ -105,7 +109,7 @@ async function run() {
     await hostPage.click('.board-cell[data-dr="6"][data-dc="3"]');
     await hostPage.waitForSelector('.move-target[data-dr="5"][data-dc="3"]');
     const hostBadge = (await hostPage.textContent('.move-target[data-dr="5"][data-dc="3"] .preview-badge')).trim();
-    assert.equal(hostBadge, "→3", `Expected preview badge →3, got ${hostBadge}`);
+    assert.equal(hostBadge, "↑3", `Expected preview badge ↑3, got ${hostBadge}`);
     await hostPage.screenshot({ path: path.join(SHOTS_DIR, "02-host-classic-preview.png") });
 
     await hostPage.click('.move-target[data-dr="5"][data-dc="3"]');
@@ -159,6 +163,9 @@ async function run() {
     await aiPage.waitForFunction(() => document.querySelectorAll('.die-slot[data-r="1"]').length > 0);
     await aiPage.waitForSelector('#turn-badge-self:not(.hidden)');
     await aiPage.click('.board-cell[data-dr="5"][data-dc="3"]');
+    assert.equal((await aiPage.textContent('.move-target[data-dr="4"][data-dc="3"] .preview-badge')).trim(), "↑1");
+    assert.equal((await aiPage.textContent('.move-target[data-dr="5"][data-dc="2"] .preview-badge')).trim(), "←2");
+    assert.equal((await aiPage.textContent('.move-target[data-dr="5"][data-dc="4"] .preview-badge')).trim(), "→5");
     await aiPage.screenshot({ path: path.join(SHOTS_DIR, "03-battle-board.png") });
     await aiCtx.close();
 

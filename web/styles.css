@@ -1,31 +1,31 @@
 :root {
-  --bg-canvas: #f6f5f2;
+  --bg-canvas: #fafaf8;
   --bg-surface: #ffffff;
-  --bg-subtle: #eeede9;
-  --bg-hover: #e5e4df;
-  --ink-primary: #18181b;
-  --ink-secondary: #57534e;
-  --ink-muted: #8c877f;
-  --btn-primary: #18181b;
-  --btn-primary-hover: #27272a;
-  --accent: #234e70;
-  --accent-deep: #1b3d59;
-  --accent-soft: rgba(35, 78, 112, 0.09);
-  --wood-base-top: #e7c995;
-  --wood-base-mid: #e0be83;
-  --wood-base-bot: #d7b273;
-  --wood-rim-top: #dfb97a;
-  --wood-rim-bot: #c79a57;
-  --wood-line: rgba(62, 40, 16, 0.28);
-  --wood-line-strong: rgba(54, 34, 14, 0.52);
-  --sem-win: #1f6f4a;
-  --sem-tie: #a16207;
-  --sem-lose: #b91c1c;
-  --border-hairline: rgba(24, 24, 27, 0.08);
-  --border-strong: rgba(24, 24, 27, 0.14);
-  --shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.04);
-  --shadow-card: 0 1px 2px rgba(24, 24, 27, 0.04), 0 8px 24px -12px rgba(24, 24, 27, 0.09);
-  --shadow-modal: 0 24px 48px -12px rgba(24, 24, 27, 0.22), 0 0 0 1px rgba(24, 24, 27, 0.06);
+  --bg-subtle: #f3f2ee;
+  --bg-hover: #eae8e2;
+  --ink-primary: #22262c;
+  --ink-secondary: #636871;
+  --ink-muted: #9398a1;
+  --btn-primary: #3b4a59;
+  --btn-primary-hover: #2f3c49;
+  --accent: #356085;
+  --accent-deep: #284b6a;
+  --accent-soft: rgba(53, 96, 133, 0.1);
+  --wood-base-top: #f3e3c3;
+  --wood-base-mid: #ecd7b0;
+  --wood-base-bot: #e4cb9c;
+  --wood-rim-top: #ebd5ac;
+  --wood-rim-bot: #d8ba84;
+  --wood-line: rgba(94, 66, 30, 0.22);
+  --wood-line-strong: rgba(84, 58, 24, 0.42);
+  --sem-win: #257a52;
+  --sem-tie: #b57214;
+  --sem-lose: #c4332f;
+  --border-hairline: rgba(34, 38, 44, 0.08);
+  --border-strong: rgba(34, 38, 44, 0.14);
+  --shadow-sm: 0 1px 2px rgba(34, 38, 44, 0.04);
+  --shadow-card: 0 1px 2px rgba(34, 38, 44, 0.04), 0 8px 24px -12px rgba(34, 38, 44, 0.08);
+  --shadow-modal: 0 24px 48px -12px rgba(34, 38, 44, 0.18), 0 0 0 1px rgba(34, 38, 44, 0.06);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
   --board-size: min(92vw, 54dvh, 456px);
@@ -576,8 +576,9 @@ textarea:focus-visible {
 }
 
 .turn-pill.active {
-  background: var(--btn-primary);
-  color: #ffffff;
+  background: #e8eff6;
+  color: #284b6a;
+  border: 1px solid rgba(53, 96, 133, 0.18);
 }
 
 .player-score {
@@ -608,7 +609,7 @@ textarea:focus-visible {
   font-weight: 700;
   background: var(--accent-soft);
   color: var(--accent-deep);
-  border: 1px solid rgba(35, 78, 112, 0.24);
+  border: 1px solid rgba(53, 96, 133, 0.22);
 }
 
 /* Selected Die 6-face Cross Mini Inspector */
@@ -650,9 +651,9 @@ textarea:focus-visible {
 }
 
 .insp-cell.top {
-  background: #18181b;
+  background: var(--btn-primary);
   color: #ffffff;
-  border-color: #18181b;
+  border-color: var(--btn-primary);
 }
 
 .insp-cell.n { grid-column: 2; grid-row: 1; }
@@ -684,12 +685,12 @@ textarea:focus-visible {
     url("./wood-grain.svg"),
     linear-gradient(160deg, var(--wood-rim-top) 0%, var(--wood-rim-bot) 100%);
   background-size: 320px 320px, 100% 100%;
-  border: 1px solid rgba(118, 78, 32, 0.32);
+  border: 1px solid rgba(132, 94, 44, 0.28);
   box-shadow:
-    0 18px 36px -12px rgba(42, 28, 12, 0.26),
-    0 4px 10px -2px rgba(42, 28, 12, 0.12),
-    inset 0 1px 0 rgba(255, 249, 236, 0.55),
-    inset 0 -2px 0 rgba(108, 68, 24, 0.22);
+    0 16px 32px -12px rgba(54, 38, 16, 0.18),
+    0 4px 10px -2px rgba(54, 38, 16, 0.08),
+    inset 0 1px 0 rgba(255, 251, 240, 0.68),
+    inset 0 -2px 0 rgba(118, 78, 32, 0.16);
 }
 
 .board-surface {
@@ -751,28 +752,28 @@ textarea:focus-visible {
 }
 
 .board-cell.goal-top::after {
-  background: rgba(110, 68, 20, 0.055);
-  border-bottom: 1.5px solid rgba(58, 36, 14, 0.42);
+  background: rgba(128, 86, 32, 0.045);
+  border-bottom: 1.5px solid rgba(84, 58, 24, 0.34);
 }
 
 .board-cell.goal-bottom::after {
-  background: rgba(110, 68, 20, 0.055);
-  border-top: 1.5px solid rgba(58, 36, 14, 0.42);
+  background: rgba(128, 86, 32, 0.045);
+  border-top: 1.5px solid rgba(84, 58, 24, 0.34);
 }
 
 .board-cell.cell-last-from {
-  background-color: rgba(112, 68, 18, 0.11);
-  box-shadow: inset 0 0 0 1px rgba(88, 52, 14, 0.28);
+  background-color: rgba(118, 76, 22, 0.09);
+  box-shadow: inset 0 0 0 1px rgba(94, 62, 20, 0.24);
 }
 
 .board-cell.cell-last-to {
-  background-color: rgba(112, 68, 18, 0.19);
-  box-shadow: inset 0 0 0 1.5px rgba(78, 46, 12, 0.48);
+  background-color: rgba(118, 76, 22, 0.16);
+  box-shadow: inset 0 0 0 1.5px rgba(84, 54, 18, 0.42);
 }
 
 .board-cell.cell-selected {
-  background-color: rgba(255, 250, 238, 0.28);
-  box-shadow: inset 0 0 0 2px rgba(24, 24, 27, 0.62);
+  background-color: rgba(255, 253, 248, 0.34);
+  box-shadow: inset 0 0 0 1.5px rgba(59, 74, 89, 0.58);
 }
 
 /* 3D Dice Layer */
@@ -831,7 +832,7 @@ textarea:focus-visible {
   width: 90%;
   height: 90%;
   border-radius: 9px;
-  background: rgba(46, 28, 10, 0.34);
+  background: rgba(56, 36, 14, 0.28);
   transform: translate3d(0, 4px, calc(var(--die-half) * -1 - 1px));
   filter: blur(3px);
 }
@@ -875,7 +876,7 @@ textarea:focus-visible {
 }
 
 .die-slot.selected .die-face {
-  box-shadow: inset 0 0 0 1.5px rgba(24, 24, 27, 0.55);
+  box-shadow: inset 0 0 0 1.5px rgba(59, 74, 89, 0.5);
 }
 
 .die-slot.die-B.selected .die-face {
@@ -883,7 +884,7 @@ textarea:focus-visible {
 }
 
 .die-slot.selected .die-shadow {
-  background: rgba(36, 22, 8, 0.44);
+  background: rgba(44, 28, 10, 0.36);
 }
 
 .face-pips {
@@ -910,28 +911,28 @@ textarea:focus-visible {
   justify-content: center;
   padding: 0;
   border-radius: 0;
-  background: rgba(255, 252, 244, 0.24);
-  box-shadow: inset 0 0 0 1.5px rgba(46, 30, 14, 0.34);
+  background: rgba(255, 253, 248, 0.28);
+  box-shadow: inset 0 0 0 1.5px rgba(84, 58, 24, 0.28);
 }
 
 .move-target.tone-jump {
-  background: rgba(35, 78, 112, 0.11);
-  box-shadow: inset 0 0 0 1.5px rgba(35, 78, 112, 0.58);
+  background: rgba(53, 96, 133, 0.11);
+  box-shadow: inset 0 0 0 1.5px rgba(53, 96, 133, 0.55);
 }
 
 .move-target.tone-win {
-  background: rgba(31, 111, 74, 0.12);
-  box-shadow: inset 0 0 0 1.5px rgba(31, 111, 74, 0.62);
+  background: rgba(37, 122, 82, 0.12);
+  box-shadow: inset 0 0 0 1.5px rgba(37, 122, 82, 0.58);
 }
 
 .move-target.tone-tie {
-  background: rgba(161, 98, 7, 0.12);
-  box-shadow: inset 0 0 0 1.5px rgba(161, 98, 7, 0.6);
+  background: rgba(181, 114, 20, 0.12);
+  box-shadow: inset 0 0 0 1.5px rgba(181, 114, 20, 0.56);
 }
 
 .move-target.tone-lose {
-  background: rgba(185, 28, 28, 0.11);
-  box-shadow: inset 0 0 0 1.5px rgba(185, 28, 28, 0.62);
+  background: rgba(196, 51, 47, 0.11);
+  box-shadow: inset 0 0 0 1.5px rgba(196, 51, 47, 0.58);
 }
 
 .preview-badge {
@@ -941,23 +942,32 @@ textarea:focus-visible {
   line-height: 1;
   padding: 3.5px 6px;
   border-radius: 6px;
-  background: #18181b;
-  color: #ffffff;
-  box-shadow: 0 2px 6px rgba(32, 20, 8, 0.26);
+  background: rgba(255, 255, 255, 0.94);
+  color: #22262c;
+  border: 1px solid rgba(84, 58, 24, 0.24);
+  box-shadow: 0 2px 6px rgba(62, 42, 16, 0.14);
   white-space: nowrap;
 }
 
 .move-target.tone-jump .preview-badge {
   background: var(--accent);
+  color: #ffffff;
+  border-color: transparent;
 }
 .move-target.tone-win .preview-badge {
   background: var(--sem-win);
+  color: #ffffff;
+  border-color: transparent;
 }
 .move-target.tone-tie .preview-badge {
   background: var(--sem-tie);
+  color: #ffffff;
+  border-color: transparent;
 }
 .move-target.tone-lose .preview-badge {
   background: var(--sem-lose);
+  color: #ffffff;
+  border-color: transparent;
 }
 
 .preview-dot {
@@ -1053,7 +1063,7 @@ textarea:focus-visible {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(24, 24, 27, 0.44);
+  background: rgba(34, 38, 44, 0.36);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   display: flex;
