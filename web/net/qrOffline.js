@@ -570,4 +570,152 @@ export function createQrOfflineTransport(options = {}) {
   };
 }
 
+/**
+ * Map a low-level offline WebRTC lifecycle state to the RoomTransport status
+ * snapshot shape consumed by `web/net/roomClient.js` and `web/app.js`.
+ * @param {string} offlineStatus
+ * @param {{ code?: string, error?: string } | undefined} detail
+ * @param {{ mode?: string, pieRule?: boolean, peerName?: string }} [ctx={}]
+ */
+export function toRoomStatusSnapshot(offlineStatus, detail, ctx = {}) {
+  const channelType =
+    offlineStatus === 'connected'
+      ? CHANNEL_TYPE
+      : offlineStatus === 'closed'
+        ? 'closed'
+        : 'connecting';
+
+  return {
+    wsConnected: false,
+    peerOnline: offlineStatus === 'connected',
+    channelType,
+    roomMode: ctx.mode || 'classic',
+    pieRule: Boolean(ctx.pieRule),
+    peerName: ctx.peerName || '',
+    error:
+      offlineStatus === 'error'
+        ? (detail && (detail.code || detail.error)) || 'ERR_OFFLINE_WEBRTC'
+        : null,
+    offlineStatus
+  };
+}
+
+/**
+ * RoomTransport-compatible adapter around `createQrOfflineTransport` for
+ * `web/app.js` and `web/net/roomClient.js` consumers.
+ * @param {{
+ *   role?: 'host' | 'guest',
+ *   mode?: string,
+ *   pieRule?: boolean,
+ *   peerName?: string,
+ *   onGameMessage?: ((msg: unknown) => void) | null,
+ *   onStatus?: ((snapshot: ReturnType<typeof toRoomStatusSnapshot>) => void) | null
+ * } & Record<string, unknown>} [options={}]
+ */
+export function createQrRoomTransport(options = {}) {
+  const {
+    role = 'host',
+    mode = 'classic',
+    pieRule = false,
+    peerName = '',
+    onGameMessage = null,
+    onStatus = null,
+    ...transportOptions
+  } = options;
+
+  const transport = createQrOfflineTransport(transportOptions);
+  const msgListeners = new Set();
+  const statusListeners = new Set();
+  if (typeof onGameMessage === 'function') msgListeners.add(onGameMessage);
+  if (typeof onStatus === 'function') statusListeners.add(onStatus);
+
+  const ctx = { mode, pieRule: Boolean(pieRule), peerName };
+  const peerRole = role === 'host' ? 'guest' : 'host';
+  let prevOfflineStatus = transport.getState().status;
+  let currentSnapshot = toRoomStatusSnapshot(prevOfflineStatus, undefined, ctx);
+
+  function notifyListeners(listeners, payload) {
+    for (const cb of [...listeners]) {
+      try {
+        cb(payload);
+      } catch {
+        // Ignore listener exceptions so transport lifecycle continues
+      }
+    }
+  }
+
+  transport.onMessage((msg) => {
+    notifyListeners(msgListeners, msg);
+  });
+
+  transport.onStatus((nextStatus, detail) => {
+    const wasConnected = prevOfflineStatus === 'connected';
+    prevOfflineStatus = nextStatus;
+    currentSnapshot = toRoomStatusSnapshot(nextStatus, detail, ctx);
+    notifyListeners(statusListeners, { ...currentSnapshot });
+
+    if (!wasConnected && nextStatus === 'connected') {
+      notifyListeners(msgListeners, {
+        type: '__PEER_JOINED__',
+        role: peerRole,
+        name: ctx.peerName
+      });
+    } else if (wasConnected && nextStatus === 'disconnected') {
+      notifyListeners(msgListeners, {
+        type: '__PEER_LEFT__',
+        role: peerRole
+      });
+    }
+  });
+
+  function onMessageListener(cb) {
+    if (typeof cb !== 'function') {
+      throw new TypeError('onMessage callback must be a function');
+    }
+    msgListeners.add(cb);
+    return () => {
+      msgListeners.delete(cb);
+    };
+  }
+
+  function onStatusListener(cb) {
+    if (typeof cb !== 'function') {
+      throw new TypeError('onStatus callback must be a function');
+    }
+    statusListeners.add(cb);
+    return () => {
+      statusListeners.delete(cb);
+    };
+  }
+
+  function getChannelType() {
+    return currentSnapshot.channelType;
+  }
+
+  function reconnectNow() {
+    // Offline QR pairing requires scanning fresh Offer/Answer QR codes.
+    return false;
+  }
+
+  function getState() {
+    return {
+      ...transport.getState(),
+      roomSnapshot: { ...currentSnapshot }
+    };
+  }
+
+  return {
+    send: transport.send,
+    onMessage: onMessageListener,
+    onStatus: onStatusListener,
+    close: transport.close,
+    getChannelType,
+    reconnectNow,
+    getState,
+    createOfferToken: transport.createOfferToken,
+    acceptAnswerToken: transport.acceptAnswerToken,
+    acceptOfferAndCreateAnswerToken: transport.acceptOfferAndCreateAnswerToken
+  };
+}
+
 export { inspectToken, encodeSignal, decodeSignal };

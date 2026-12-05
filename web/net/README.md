@@ -63,7 +63,15 @@ net.close(); // 幂等释放 DataChannel / RTCPeerConnection 与计时器
 - **纯 IPv4 候选**：约 **73 字节**二进制 → **~114 字符** Base45（QR Version 5–6 即可轻松容纳）。
 - **IPv4 + mDNS UUID 候选**：约 **92 字节**二进制 → **~142 字符** Base45（较原始 SDP 压缩率超过 90%）。
 
-## 四、移动端浏览器实测注意事项
+## 四、与 `web/net/roomClient.js` / `web/app.js` 的 `RoomTransport` 对齐适配器
+
+除底层状态机 `createQrOfflineTransport()` 外，模块同时导出 `createQrRoomTransport(options)` 与 `toRoomStatusSnapshot(offlineStatus, detail, ctx)`，使纯断网传输层可直接接入 `web/app.js` 的联机状态机与消息派发逻辑：
+
+- 支持构造参数 `{ role, mode, pieRule, peerName, onGameMessage, onStatus }`（以及 `onMessage(cb)` / `onStatus(cb)` 订阅）。
+- 将底层离线状态映射为与 `roomClient.js` 一致的快照对象：`{ wsConnected: false, peerOnline, channelType, roomMode, pieRule, peerName, error, offlineStatus }`（`channelType` 为 `'connecting' | 'webrtc-qr-offline' | 'closed'`）。
+- 在建连成功 / 对端断开时自动派发 `__PEER_JOINED__` 与 `__PEER_LEFT__` 生命周期事件，并提供安全空实现 `reconnectNow()`（返回 `false`，提示需重新扫码配对）。
+
+## 五、移动端浏览器实测注意事项
 
 - **mDNS 隐私保护与摄像头解锁**：现代 Chrome/iOS Safari 在未授予摄像头/麦克风权限前，可能用 `<uuid>.local` mDNS 地址替代内网 IPv4；而扫码配对天然需要请求摄像头权限，多数手机浏览器在用户授权摄像头后会放出真实内网 IPv4 `host` 候选，大幅提升热点和限制组播路由器的建连成功率。
 - **AP 隔离提示**：部分公共/酒店 Wi-Fi 开启了“客户端隔离（AP Isolation）”，会禁止同 Wi-Fi 设备互访，此时最稳妥的替代方案是在其中一部手机开启个人热点让另一部连入。

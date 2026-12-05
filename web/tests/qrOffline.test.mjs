@@ -20,8 +20,26 @@ import {
 
 import {
   createQrOfflineTransport,
+  createQrRoomTransport,
+  toRoomStatusSnapshot,
   QrOfflineError
 } from '../net/qrOffline.js';
+
+import {
+  MODES,
+  createInitialState,
+  applyMove,
+  canPieSwap,
+  applyPieSwap,
+  getAllLegalMoves
+} from '../engine/rules.js';
+
+import {
+  MSG_TYPES,
+  computeStateHash,
+  serializeSnapshot,
+  deserializeSnapshot
+} from '../engine/protocol.js';
 
 const QR_ALPHANUMERIC_RE = /^[0-9A-Z $%*+\-./:]+$/;
 
@@ -169,10 +187,12 @@ function createStrictMockNetwork({
               if (ch.readyState !== 'open' || !linkedPeer) {
                 throw new Error('DataChannel is not open');
               }
-              const targetCh = linkedPeer.channels[0];
-              if (targetCh && targetCh.readyState === 'open' && targetCh.onmessage) {
-                queueMicrotask(() => targetCh.onmessage({ data }));
-              }
+              queueMicrotask(() => {
+                const targetCh = linkedPeer && linkedPeer.channels[0];
+                if (targetCh && targetCh.readyState === 'open' && targetCh.onmessage) {
+                  targetCh.onmessage({ data });
+                }
+              });
             },
             close() {
               if (ch.readyState === 'closed') return;
@@ -272,10 +292,12 @@ function createStrictMockNetwork({
                 onerror: null,
                 send(data) {
                   if (guestCh.readyState !== 'open') throw new Error('DataChannel is not open');
-                  const hostCh = channels[0];
-                  if (hostCh && hostCh.readyState === 'open' && hostCh.onmessage) {
-                    queueMicrotask(() => hostCh.onmessage({ data }));
-                  }
+                  queueMicrotask(() => {
+                    const hostCh = channels[0];
+                    if (hostCh && hostCh.readyState === 'open' && hostCh.onmessage) {
+                      hostCh.onmessage({ data });
+                    }
+                  });
                 },
                 close() {
                   if (guestCh.readyState === 'closed') return;
@@ -327,7 +349,16 @@ function createStrictMockNetwork({
     };
   }
 
-  return { createPeerFactory };
+  function disconnectPeer(peerId) {
+    const target = peers.get(peerId);
+    if (!target) return;
+    target.pc.connectionState = 'disconnected';
+    if (target.pc.onconnectionstatechange) {
+      target.pc.onconnectionstatechange();
+    }
+  }
+
+  return { createPeerFactory, disconnectPeer };
 }
 
 describe('Base45 (RFC 9285) and CRC-16', () => {
@@ -736,5 +767,217 @@ describe('Randomized QWBP fuzz suite (100 iterations)', () => {
       assert.equal(reparsed.sctpPort, sctpPort);
       assert.equal(reparsed.candidates.length, cands.length);
     }
+  });
+});
+
+describe('RoomTransport adapter and engine protocol integration', () => {
+  it('maps offline statuses to RoomTransport snapshots, emits peer lifecycle events, and exposes safe reconnectNow', async () => {
+    const idleSnap = toRoomStatusSnapshot('idle', undefined, {
+      mode: 'battle',
+      pieRule: true,
+      peerName: 'Mom'
+    });
+    assert.deepEqual(idleSnap, {
+      wsConnected: false,
+      peerOnline: false,
+      channelType: 'connecting',
+      roomMode: 'battle',
+      pieRule: true,
+      peerName: 'Mom',
+      error: null,
+      offlineStatus: 'idle'
+    });
+
+    const errSnap = toRoomStatusSnapshot('error', { code: 'ERR_CONNECT_TIMEOUT' }, { mode: 'classic' });
+    assert.equal(errSnap.error, 'ERR_CONNECT_TIMEOUT');
+    assert.equal(errSnap.peerOnline, false);
+
+    const net = createStrictMockNetwork({ trickleDelayMs: 5, connectDelayMs: 10 });
+    const hostStatuses = [];
+    const hostMessages = [];
+    const guestMessages = [];
+
+    const host = createQrRoomTransport({
+      role: 'host',
+      mode: 'battle',
+      pieRule: true,
+      peerName: 'GuestPhone',
+      peerConnectionFactory: net.createPeerFactory('host-room', [
+        'candidate:1 1 udp 2122260223 192.168.1.20 53001 typ host'
+      ]),
+      gatherWaitAfterFirstCandidateMs: 25,
+      maxGatherMs: 400,
+      onStatus: (snap) => hostStatuses.push(snap),
+      onGameMessage: (msg) => hostMessages.push(msg)
+    });
+
+    const guest = createQrRoomTransport({
+      role: 'guest',
+      mode: 'battle',
+      pieRule: true,
+      peerName: 'HostPhone',
+      peerConnectionFactory: net.createPeerFactory('guest-room', [
+        'candidate:1 1 udp 2122260223 192.168.1.21 53002 typ host'
+      ]),
+      gatherWaitAfterFirstCandidateMs: 25,
+      maxGatherMs: 400
+    });
+    guest.onMessage((msg) => guestMessages.push(msg));
+
+    assert.equal(host.getChannelType(), 'connecting');
+    assert.equal(host.reconnectNow(), false);
+    assert.equal(guest.reconnectNow(), false);
+
+    const offer = await host.createOfferToken();
+    const answer = await guest.acceptOfferAndCreateAnswerToken(offer.token);
+    await Promise.all([host.acceptAnswerToken(answer.token), answer.waitUntilConnected()]);
+
+    assert.equal(host.getChannelType(), 'webrtc-qr-offline');
+    assert.equal(guest.getChannelType(), 'webrtc-qr-offline');
+    assert.equal(hostStatuses.at(-1).wsConnected, false);
+    assert.equal(hostStatuses.at(-1).peerOnline, true);
+    assert.equal(hostStatuses.at(-1).roomMode, 'battle');
+    assert.equal(hostStatuses.at(-1).pieRule, true);
+    assert.equal(hostStatuses.at(-1).peerName, 'GuestPhone');
+    assert.equal(hostStatuses.at(-1).error, null);
+
+    assert.deepEqual(hostMessages, [{ type: '__PEER_JOINED__', role: 'guest', name: 'GuestPhone' }]);
+    assert.deepEqual(guestMessages, [{ type: '__PEER_JOINED__', role: 'host', name: 'HostPhone' }]);
+
+    net.disconnectPeer('host-room');
+    assert.equal(hostStatuses.at(-1).peerOnline, false);
+    assert.equal(hostStatuses.at(-1).offlineStatus, 'disconnected');
+    assert.deepEqual(hostMessages.at(-1), { type: '__PEER_LEFT__', role: 'guest' });
+
+    host.close();
+    guest.close();
+    assert.equal(host.getChannelType(), 'closed');
+    assert.equal(hostStatuses.at(-1).channelType, 'closed');
+  });
+
+  it('synchronizes Dittle engine HELLO_SYNC, SYNC_SNAPSHOT, MOVE_COMMIT, PIE_SWAP, and MOVE_INTENT over offline DataChannel', async () => {
+    const net = createStrictMockNetwork({ trickleDelayMs: 5, connectDelayMs: 10 });
+
+    const host = createQrRoomTransport({
+      role: 'host',
+      mode: MODES.BATTLE,
+      pieRule: true,
+      peerConnectionFactory: net.createPeerFactory('host-proto', [
+        'candidate:1 1 udp 2122260223 192.168.50.10 54001 typ host'
+      ]),
+      gatherWaitAfterFirstCandidateMs: 25,
+      maxGatherMs: 400
+    });
+
+    const guest = createQrRoomTransport({
+      role: 'guest',
+      mode: MODES.BATTLE,
+      pieRule: true,
+      peerConnectionFactory: net.createPeerFactory('guest-proto', [
+        'candidate:1 1 udp 2122260223 192.168.50.11 54002 typ host'
+      ]),
+      gatherWaitAfterFirstCandidateMs: 25,
+      maxGatherMs: 400
+    });
+
+    let hostState = createInitialState(MODES.BATTLE, { pieRule: true });
+    let guestState = createInitialState(MODES.BATTLE, { pieRule: true });
+
+    const waitFor = (cond) =>
+      new Promise((resolve, reject) => {
+        const deadline = Date.now() + 1000;
+        const tick = () => {
+          if (cond()) return resolve();
+          if (Date.now() > deadline) return reject(new Error('Timed out waiting for protocol condition'));
+          setTimeout(tick, 5);
+        };
+        tick();
+      });
+
+    host.onMessage((msg) => {
+      if (msg.type === MSG_TYPES.HELLO_SYNC) {
+        host.send({ type: MSG_TYPES.SYNC_SNAPSHOT, ...serializeSnapshot(hostState) });
+      } else if (msg.type === MSG_TYPES.PIE_SWAP) {
+        assert.equal(canPieSwap(hostState), true);
+        hostState = applyPieSwap(hostState);
+        host.send({ type: MSG_TYPES.SYNC_SNAPSHOT, ...serializeSnapshot(hostState) });
+      } else if (msg.type === MSG_TYPES.MOVE_INTENT) {
+        assert.equal(msg.seq, hostState.seq);
+        hostState = applyMove(hostState, { from: msg.from, to: msg.to, steps: msg.steps });
+        host.send({
+          type: MSG_TYPES.MOVE_COMMIT,
+          seq: hostState.seq,
+          move: hostState.lastMove,
+          stateHash: computeStateHash(hostState)
+        });
+      }
+    });
+
+    let snapshotCount = 0;
+    guest.onMessage((msg) => {
+      if (msg.type === '__PEER_JOINED__') {
+        guest.send({ type: MSG_TYPES.HELLO_SYNC, seq: guestState.seq });
+      } else if (msg.type === MSG_TYPES.SYNC_SNAPSHOT) {
+        guestState = deserializeSnapshot(msg);
+        snapshotCount++;
+      } else if (msg.type === MSG_TYPES.MOVE_COMMIT) {
+        assert.equal(msg.seq, guestState.seq + 1);
+        const next = applyMove(guestState, msg.move);
+        assert.equal(computeStateHash(next), msg.stateHash);
+        guestState = next;
+      }
+    });
+
+    const offer = await host.createOfferToken();
+    const answer = await guest.acceptOfferAndCreateAnswerToken(offer.token);
+    await Promise.all([host.acceptAnswerToken(answer.token), answer.waitUntilConnected()]);
+
+    await waitFor(() => snapshotCount === 1);
+    assert.equal(computeStateHash(guestState), computeStateHash(hostState));
+
+    // 1) Host plays White opening move and broadcasts MOVE_COMMIT
+    const wOpenMove = getAllLegalMoves(hostState, 'W')[0];
+    hostState = applyMove(hostState, wOpenMove);
+    host.send({
+      type: MSG_TYPES.MOVE_COMMIT,
+      seq: hostState.seq,
+      move: hostState.lastMove,
+      stateHash: computeStateHash(hostState)
+    });
+    await waitFor(() => guestState.seq === 1);
+    assert.equal(computeStateHash(guestState), computeStateHash(hostState));
+
+    // 2) Guest exercises PIE_SWAP -> Host applies & sends SYNC_SNAPSHOT
+    guest.send({ type: MSG_TYPES.PIE_SWAP, seq: guestState.seq });
+    await waitFor(() => snapshotCount === 2);
+    assert.equal(guestState.seq, 2);
+    assert.equal(guestState.pieUsed, true);
+    assert.equal(guestState.turn, 'W');
+    assert.equal(computeStateHash(guestState), computeStateHash(hostState));
+
+    // 3) Host plays White move (seq 3), then Guest sends MOVE_INTENT (seq 3 -> 4)
+    const wNextMove = getAllLegalMoves(hostState, 'W')[0];
+    hostState = applyMove(hostState, wNextMove);
+    host.send({
+      type: MSG_TYPES.MOVE_COMMIT,
+      seq: hostState.seq,
+      move: hostState.lastMove,
+      stateHash: computeStateHash(hostState)
+    });
+    await waitFor(() => guestState.seq === 3);
+
+    const bMove = getAllLegalMoves(guestState, 'B')[0];
+    guest.send({
+      type: MSG_TYPES.MOVE_INTENT,
+      seq: guestState.seq,
+      from: bMove.from,
+      to: bMove.to,
+      steps: bMove.steps
+    });
+    await waitFor(() => guestState.seq === 4);
+    assert.equal(computeStateHash(guestState), computeStateHash(hostState));
+
+    host.close();
+    guest.close();
   });
 });
