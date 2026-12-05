@@ -22,7 +22,7 @@
   --shadow-modal: 0 24px 48px -12px rgba(34, 38, 44, 0.18), 0 0 0 1px rgba(34, 38, 44, 0.06);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
-  --board-size: min(92vw, 57dvh, 468px);
+  --board-size: min(calc(100vw - 52px), 57dvh, 444px);
   --cell-size: calc(var(--board-size) / 7);
   --die-size: calc(var(--cell-size) * 0.72);
   --die-half: calc(var(--die-size) / 2);
@@ -619,16 +619,20 @@ textarea:focus-visible {
 .board-frame {
   padding: 14px;
   border-radius: 10px;
-  background:
+  background-color: #c6964e;
+  background-image:
     linear-gradient(155deg, rgba(255, 248, 228, 0.14) 0%, rgba(92, 54, 14, 0.14) 100%),
-    url("./wood-kaya.jpg") center / cover no-repeat;
-  border: 1px solid rgba(108, 66, 20, 0.48);
+    url("./wood-kaya.jpg");
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
   box-shadow:
     0 4px 0 #a87a3c,
     0 6px 0 #7f5824,
-    0 18px 34px -6px rgba(42, 26, 8, 0.32),
-    0 8px 14px -4px rgba(42, 26, 8, 0.18),
-    inset 0 1.5px 1px rgba(255, 250, 232, 0.58),
+    0 16px 30px -6px rgba(42, 26, 8, 0.3),
+    0 6px 12px -4px rgba(42, 26, 8, 0.16),
+    inset 0 0 0 1px rgba(96, 58, 16, 0.42),
+    inset 0 1.5px 1px rgba(255, 250, 232, 0.5),
     inset 0 -2px 3px rgba(92, 54, 14, 0.28);
 }
 
@@ -639,9 +643,7 @@ textarea:focus-visible {
   border-radius: 3px;
   overflow: hidden;
   background: radial-gradient(ellipse at 28% 18%, rgba(255, 252, 240, 0.14) 0%, rgba(92, 54, 14, 0.04) 100%);
-  box-shadow:
-    0 0 0 1.75px rgba(38, 22, 6, 0.72),
-    0 1px 0 rgba(255, 248, 225, 0.34);
+  box-shadow: 0 0 0 1.75px rgba(38, 22, 6, 0.72);
 }
 
 .board-cells {
@@ -1243,12 +1245,13 @@ textarea:focus-visible {
 
 @media (min-width: 760px) {
   :root {
-    --board-size: min(92vw, 60dvh, 504px);
+    --board-size: min(calc(100vw - 64px), 58dvh, 476px);
   }
   .view-lobby {
     justify-content: center;
   }
   .view-game {
+    max-width: 560px;
     padding: 14px 16px;
     gap: 10px;
   }
