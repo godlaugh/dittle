@@ -55,6 +55,14 @@ async function run() {
       attachErrorCollector(p, `vp-${vp.width}x${vp.height}`, errors);
       await p.goto(BASE_URL, { waitUntil: "networkidle" });
       await assertNoOverflow(p, `Lobby ${vp.width}x${vp.height}`, false);
+      if (vp.width === 390) {
+        await p.screenshot({ path: path.join(SHOTS_DIR, "00-lobby.png") });
+        await p.click("#btn-open-tutorial");
+        await p.waitForSelector(".tutorial-card");
+        await p.screenshot({ path: path.join(SHOTS_DIR, "06-tutorial.png") });
+        await p.click(".tut-skip");
+        await p.waitForSelector(".tutorial-card", { state: "detached" });
+      }
       await p.click("#btn-pass-play");
       await p.waitForSelector("#view-game:not(.hidden)");
       await assertNoOverflow(p, `Game ${vp.width}x${vp.height}`, vp.portraitFit);

@@ -7,44 +7,45 @@ const STEPS = [
     title: "1. 翻滚决定朝上点数",
     body: "只能向「前 / 左 / 右」推倒一格，不能后退或斜走。选中骰子后，棋盘会直接标出翻过去的新点数（如 →5），无需硬背三维空间！",
     svg: `<svg viewBox="0 0 260 110" class="tut-illus" aria-hidden="true">
-      <rect x="24" y="25" width="60" height="60" rx="12" fill="#fbf7ef" stroke="#c8b395" stroke-width="2.5"/>
-      <circle cx="42" cy="43" r="4.5" fill="#2b2119"/><circle cx="66" cy="43" r="4.5" fill="#2b2119"/>
-      <circle cx="42" cy="55" r="4.5" fill="#2b2119"/><circle cx="66" cy="55" r="4.5" fill="#2b2119"/>
-      <circle cx="42" cy="67" r="4.5" fill="#2b2119"/><circle cx="66" cy="67" r="4.5" fill="#2b2119"/>
-      <path d="M98 55h46m0 0l-9-8m9 8l-9 8" fill="none" stroke="#9b4a26" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-      <text x="121" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#7c3e20">右翻 90°</text>
-      <rect x="160" y="25" width="60" height="60" rx="12" fill="#e6f0de" stroke="#4c7c3e" stroke-width="2.5" stroke-dasharray="5 3"/>
-      <rect x="174" y="42" width="32" height="26" rx="7" fill="#3a6b35"/>
-      <text x="190" y="60" text-anchor="middle" font-size="14" font-weight="800" fill="#fff">→5</text>
+      <rect x="24" y="25" width="60" height="60" rx="12" fill="#ffffff" stroke="#aeb6c4" stroke-width="2"/>
+      <circle cx="42" cy="43" r="4.2" fill="#141820"/><circle cx="66" cy="43" r="4.2" fill="#141820"/>
+      <circle cx="42" cy="55" r="4.2" fill="#141820"/><circle cx="66" cy="55" r="4.2" fill="#141820"/>
+      <circle cx="42" cy="67" r="4.2" fill="#141820"/><circle cx="66" cy="67" r="4.2" fill="#141820"/>
+      <path d="M98 55h46m0 0l-9-8m9 8l-9 8" fill="none" stroke="#141820" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="121" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#545d6b">右翻 90°</text>
+      <rect x="160" y="25" width="60" height="60" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="2" stroke-dasharray="5 3"/>
+      <rect x="174" y="42" width="32" height="26" rx="6" fill="#181d26"/>
+      <text x="190" y="60" text-anchor="middle" font-size="13.5" font-weight="700" fill="#ffffff">→5</text>
     </svg>`,
   },
   {
     title: "2. 经典模式可借跳，点数不变",
     body: "前后左右紧挨着任何骰子（自己或对手都可以）时，可以直线飞跳到后面空位。借跳「不改变朝上点数」，而且能先翻滚一格再连续借跳！",
     svg: `<svg viewBox="0 0 260 110" class="tut-illus" aria-hidden="true">
-      <rect x="18" y="34" width="46" height="46" rx="10" fill="#fbf7ef" stroke="#c8b395" stroke-width="2"/>
-      <text x="41" y="63" text-anchor="middle" font-size="20" font-weight="800" fill="#2b2119">6</text>
-      <rect x="107" y="40" width="46" height="46" rx="10" fill="#2b2628" stroke="#5b4f45" stroke-width="2"/>
-      <text x="130" y="69" text-anchor="middle" font-size="18" font-weight="800" fill="#f3dfba">3</text>
-      <path d="M52 30 Q130 2 204 34" fill="none" stroke="#2f6f95" stroke-width="3" stroke-dasharray="5 4" stroke-linecap="round"/>
-      <path d="M198 26l8 9-12 1" fill="none" stroke="#2f6f95" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-      <rect x="194" y="34" width="48" height="48" rx="10" fill="#e2eff8" stroke="#2f6f95" stroke-width="2.5"/>
-      <text x="218" y="63" text-anchor="middle" font-size="14" font-weight="800" fill="#1d5477">跳 6</text>
+      <rect x="18" y="34" width="46" height="46" rx="10" fill="#ffffff" stroke="#aeb6c4" stroke-width="2"/>
+      <text x="41" y="63" text-anchor="middle" font-size="20" font-weight="800" fill="#141820">6</text>
+      <rect x="107" y="40" width="46" height="46" rx="10" fill="#1b1f27" stroke="#3d4554" stroke-width="2"/>
+      <text x="130" y="69" text-anchor="middle" font-size="18" font-weight="800" fill="#f8fafc">3</text>
+      <path d="M52 30 Q130 2 204 34" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-dasharray="5 4" stroke-linecap="round"/>
+      <path d="M198 26l8 9-12 1" fill="none" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="194" y="34" width="48" height="48" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+      <rect x="200" y="46" width="36" height="24" rx="6" fill="#2563eb"/>
+      <text x="218" y="62.5" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff">跳6</text>
     </svg>`,
   },
   {
     title: "3. 避开“直线 6 步拿 1 分”陷阱",
     body: "初始朝上 6 点如果傻傻直走 6 步到对面底线，顶面刚好翻成 1 点！想拿高分记得拐弯改奇偶，或借同伴搭桥飞跳。若选「战斗对决」，则会禁跳比大小拼合击。",
     svg: `<svg viewBox="0 0 260 110" class="tut-illus" aria-hidden="true">
-      <rect x="14" y="18" width="105" height="74" rx="10" fill="#faece8" stroke="#c86852" stroke-width="1.8"/>
-      <text x="66" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#9c321d">直走 6 步冲线</text>
-      <text x="66" y="62" text-anchor="middle" font-size="13" font-weight="600" fill="#5e2a20">6→3→1→4→6→3→</text>
-      <text x="66" y="82" text-anchor="middle" font-size="15" font-weight="800" fill="#b82c16">终局仅 1 分</text>
+      <rect x="14" y="18" width="105" height="74" rx="10" fill="#fef2f2" stroke="#fca5a5" stroke-width="1.5"/>
+      <text x="66" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#b91c1c">直走 6 步冲线</text>
+      <text x="66" y="62" text-anchor="middle" font-size="13" font-weight="600" fill="#7f1d1d">6→3→1→4→6→3→</text>
+      <text x="66" y="82" text-anchor="middle" font-size="14.5" font-weight="800" fill="#dc2626">终局仅 1 分</text>
 
-      <rect x="136" y="18" width="110" height="74" rx="10" fill="#e8f3e4" stroke="#4d823f" stroke-width="1.8"/>
-      <text x="191" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#2d5f23">拐弯 / 借跳变向</text>
-      <text x="191" y="61" text-anchor="middle" font-size="12" font-weight="600" fill="#244a1c">改变旋转轴与奇偶</text>
-      <text x="191" y="82" text-anchor="middle" font-size="15" font-weight="800" fill="#23641a">稳拿 5~6 高分</text>
+      <rect x="136" y="18" width="110" height="74" rx="10" fill="#f0fdf4" stroke="#86efac" stroke-width="1.5"/>
+      <text x="191" y="40" text-anchor="middle" font-size="12" font-weight="700" fill="#15803d">拐弯 / 借跳变向</text>
+      <text x="191" y="61" text-anchor="middle" font-size="12" font-weight="600" fill="#14532d">改变旋转轴与奇偶</text>
+      <text x="191" y="82" text-anchor="middle" font-size="14.5" font-weight="800" fill="#15803d">稳拿 5~6 高分</text>
     </svg>`,
   },
 ];

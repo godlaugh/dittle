@@ -1,8 +1,8 @@
 // Pure client-side crisp SVG QR code generator backed by vendored qrcode-generator.
 
 export function renderQrSvg(text, options = {}) {
-  const dark = options.dark || "#241911";
-  const light = options.light || "#fbf7ef";
+  const dark = options.dark || "#11141a";
+  const light = options.light || "#ffffff";
   const quietZone = Number.isInteger(options.quietZone) ? options.quietZone : 2;
   const qrcodeFactory = typeof window !== "undefined" ? window.qrcode : globalThis.qrcode;
   if (typeof qrcodeFactory !== "function") {

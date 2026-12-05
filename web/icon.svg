@@ -1,23 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#6b442b"/>
-      <stop offset="100%" stop-color="#3f2516"/>
+      <stop offset="0%" stop-color="#242933"/>
+      <stop offset="100%" stop-color="#12151c"/>
     </linearGradient>
     <linearGradient id="topFace" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#fffdf8"/>
-      <stop offset="100%" stop-color="#efe3cf"/>
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f0f3f8"/>
     </linearGradient>
   </defs>
   <rect width="128" height="128" rx="28" fill="url(#bg)"/>
-  <rect x="8" y="8" width="112" height="112" rx="22" fill="none" stroke="#c89e6d" stroke-opacity="0.35" stroke-width="2"/>
+  <rect x="8" y="8" width="112" height="112" rx="22" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1.5"/>
   <path d="M64 20 L102 41 L64 62 L26 41 Z" fill="url(#topFace)"/>
-  <path d="M26 41 L64 62 L64 106 L26 84 Z" fill="#dfd0b8"/>
-  <path d="M102 41 L102 84 L64 106 L64 62 Z" fill="#cab89c"/>
-  <circle cx="64" cy="41" r="6" fill="#c83e2b"/>
-  <circle cx="40" cy="64" r="4" fill="#2a1f16"/>
-  <circle cx="50" cy="82" r="4" fill="#2a1f16"/>
-  <circle cx="77" cy="70" r="4" fill="#2a1f16"/>
-  <circle cx="84" cy="82" r="4" fill="#2a1f16"/>
-  <circle cx="91" cy="60" r="4" fill="#2a1f16"/>
+  <path d="M26 41 L64 62 L64 106 L26 84 Z" fill="#e3e7ee"/>
+  <path d="M102 41 L102 84 L64 106 L64 62 Z" fill="#cbd2dd"/>
+  <circle cx="64" cy="41" r="6" fill="#dc352b"/>
+  <circle cx="40" cy="64" r="4" fill="#141820"/>
+  <circle cx="50" cy="82" r="4" fill="#141820"/>
+  <circle cx="77" cy="70" r="4" fill="#141820"/>
+  <circle cx="84" cy="82" r="4" fill="#141820"/>
+  <circle cx="91" cy="60" r="4" fill="#141820"/>
 </svg>

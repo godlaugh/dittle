@@ -3,8 +3,8 @@ import { dieToMatrix3d, mirrorCoord, mirrorDie } from "../engine/dieMath.js";
 import { BOARD_SIZE, MODES, targetRowFor } from "../engine/rules.js";
 
 function pipSvg(faceValue, owner) {
-  const dot = owner === "W" ? "#261d15" : "#f4e2c2";
-  const accent = owner === "W" ? "#c83e2b" : "#eb7555";
+  const dot = owner === "W" ? "#141820" : "#f8fafc";
+  const accent = owner === "W" ? "#dc352b" : "#f25c4f";
   const coords = {
     1: [[50, 50, true]],
     2: [
@@ -30,18 +30,18 @@ function pipSvg(faceValue, owner) {
       [72, 72],
     ],
     6: [
-      [30, 24],
-      [70, 24],
+      [30, 25],
+      [70, 25],
       [30, 50],
       [70, 50],
-      [30, 76],
-      [70, 76],
+      [30, 75],
+      [70, 75],
     ],
   };
   const circles = (coords[faceValue] || [])
     .map(
       ([cx, cy, isOne]) =>
-        `<circle cx="${cx}" cy="${cy}" r="${faceValue === 1 ? 13 : 9.2}" fill="${
+        `<circle cx="${cx}" cy="${cy}" r="${faceValue === 1 ? 12.2 : 8.4}" fill="${
           isOne ? accent : dot
         }"/>`
     )
